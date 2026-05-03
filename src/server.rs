@@ -10,6 +10,7 @@ use axum::{
 };
 use tokio::net::TcpListener;
 use tracing::{info, error};
+use std::env;
 
 use crate::tcl;
 use crate::orchestrator;
@@ -18,10 +19,18 @@ pub async fn start_server() {
     let app = Router::new()
         .route("/execute", post(execute_tcl_handler));
 
-    let listener = TcpListener::bind("0.0.0.0:3000").await.unwrap();
-    info!("Server listening on {}", listener.local_addr().unwrap());
+    let bind_addr = env::var("TC_BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".to_string());
 
-    axum::serve(listener, app).await.unwrap();
+    match TcpListener::bind(&bind_addr).await {
+        Ok(listener) => {
+            info!("Server listening on {}", listener.local_addr().unwrap());
+            axum::serve(listener, app).await.unwrap();
+        }
+        Err(e) => {
+            error!("Failed to bind to {}: {}", bind_addr, e);
+            std::process::exit(1);
+        }
+    }
 }
 
 async fn execute_tcl_handler(body: Bytes) -> impl IntoResponse {
@@ -32,15 +41,15 @@ async fn execute_tcl_handler(body: Bytes) -> impl IntoResponse {
 
     info!("Received TCL plan for execution:\n{}", tcl_script);
 
-    let ast = match tcl::parse_tcl(&tcl_script) {
-        Ok(ast) => ast,
+    let plan = match tcl::parse_tcl(&tcl_script) {
+        Ok(p) => p,
         Err(e) => {
             error!("TCL Parsing Error: {}", e);
             return (StatusCode::BAD_REQUEST, format!("Parse error: {}", e));
         }
     };
 
-    match orchestrator::execute_plan(ast).await {
+    match orchestrator::execute_plan(plan).await {
         Ok(result) => (StatusCode::OK, result),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e),
     }
