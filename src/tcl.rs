@@ -8,10 +8,9 @@ use lexpr::parse::{Options, KeywordSyntax};
 
 #[derive(Debug, PartialEq)]
 pub enum TclStep {
-    Retrieve { query: String },
+    Retrieve { query: String, k: Option<u32> },
     Compose { method: String },
     Lower,
-    Unknown(String),
 }
 
 #[derive(Debug)]
@@ -81,6 +80,10 @@ pub fn parse_tcl(script: &str) -> Result<TclPlan, String> {
         return Err("Missing :intent".to_string());
     }
 
+    if steps.is_empty() {
+        return Err("Plan must contain at least one step".to_string());
+    }
+
     Ok(TclPlan {
         intent,
         target_isa,
@@ -101,14 +104,17 @@ fn parse_step(val: &Value) -> Result<TclStep, String> {
     match verb {
         "retrieve" => {
             let mut query = String::new();
+            let mut k = None;
             if list.len() >= 2 {
                 for i in 1..list.len() - 1 {
                     if list[i].as_keyword() == Some("query") {
                         query = list[i + 1].as_str().unwrap_or("").to_string();
+                    } else if list[i].as_keyword() == Some("k") {
+                        k = list[i + 1].as_u64().map(|v| v as u32);
                     }
                 }
             }
-            Ok(TclStep::Retrieve { query })
+            Ok(TclStep::Retrieve { query, k })
         }
         "compose" => {
             let mut method = String::new();
@@ -122,7 +128,7 @@ fn parse_step(val: &Value) -> Result<TclStep, String> {
             Ok(TclStep::Compose { method })
         }
         "lower" => Ok(TclStep::Lower),
-        _ => Ok(TclStep::Unknown(verb.to_string())),
+        _ => Err(format!("Unknown TCL verb: '{}'", verb)),
     }
 }
 
@@ -137,7 +143,7 @@ mod tests {
                 :intent "Blink LED"
                 :target (:isa "rv32imc")
                 :steps (
-                    (retrieve :query "timer")
+                    (retrieve :query "timer" :k 3)
                     (compose :method "ties")
                     (lower)
                 )
@@ -156,7 +162,8 @@ mod tests {
         assert_eq!(
             plan.steps[0],
             TclStep::Retrieve {
-                query: "timer".to_string()
+                query: "timer".to_string(),
+                k: Some(3)
             }
         );
         assert_eq!(
@@ -166,5 +173,35 @@ mod tests {
             }
         );
         assert_eq!(plan.steps[2], TclStep::Lower);
+    }
+
+    #[test]
+    fn test_reject_unknown_verb() {
+        let script = r#"
+            (plan
+                :intent "Hack"
+                :target (:isa "rv32imc")
+                :steps (
+                    (hallucinate :weights "random")
+                )
+            )
+        "#;
+        let result = parse_tcl(script);
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "Unknown TCL verb: 'hallucinate'");
+    }
+
+    #[test]
+    fn test_reject_empty_steps() {
+        let script = r#"
+            (plan
+                :intent "Do nothing"
+                :target (:isa "rv32imc")
+                :steps ()
+            )
+        "#;
+        let result = parse_tcl(script);
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "Plan must contain at least one step");
     }
 }
