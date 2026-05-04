@@ -4,6 +4,7 @@
 mod server;
 mod tcl;
 mod orchestrator;
+mod fingerprint;
 
 #[tokio::main]
 async fn main() {

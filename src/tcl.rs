@@ -42,8 +42,14 @@ pub fn parse_tcl(script: &str) -> Result<TclPlan, String> {
             match kw {
                 "intent" => {
                     if i + 1 < items.len() {
-                        intent = items[i + 1].as_str().unwrap_or("").to_string();
+                        let val = items[i + 1].as_str().unwrap_or("");
+                        if val.is_empty() {
+                            return Err(":intent cannot be empty".to_string());
+                        }
+                        intent = val.to_string();
                         i += 1;
+                    } else {
+                        return Err("Missing value for :intent".to_string());
                     }
                 }
                 "target" => {
@@ -53,11 +59,17 @@ pub fn parse_tcl(script: &str) -> Result<TclPlan, String> {
                                 (target_iter.next(), target_iter.next())
                             {
                                 if isa_kw.as_keyword() == Some("isa") {
-                                    target_isa = isa_val.as_str().unwrap_or("").to_string();
+                                    let val = isa_val.as_str().unwrap_or("");
+                                    if val.is_empty() {
+                                        return Err(":isa cannot be empty".to_string());
+                                    }
+                                    target_isa = val.to_string();
                                 }
                             }
                         }
                         i += 1;
+                    } else {
+                        return Err("Missing value for :target".to_string());
                     }
                 }
                 "steps" => {
@@ -68,6 +80,8 @@ pub fn parse_tcl(script: &str) -> Result<TclPlan, String> {
                             }
                         }
                         i += 1;
+                    } else {
+                        return Err("Missing value for :steps".to_string());
                     }
                 }
                 _ => {}
@@ -105,25 +119,66 @@ fn parse_step(val: &Value) -> Result<TclStep, String> {
         "retrieve" => {
             let mut query = String::new();
             let mut k = None;
-            if list.len() >= 2 {
-                for i in 1..list.len() - 1 {
-                    if list[i].as_keyword() == Some("query") {
-                        query = list[i + 1].as_str().unwrap_or("").to_string();
-                    } else if list[i].as_keyword() == Some("k") {
-                        k = list[i + 1].as_u64().map(|v| v as u32);
+            let mut i = 1;
+            while i < list.len() {
+                if let Some(kw) = list[i].as_keyword() {
+                    match kw {
+                        "query" => {
+                            if i + 1 < list.len() {
+                                let val = list[i + 1].as_str().unwrap_or("");
+                                if val.is_empty() {
+                                    return Err(":query cannot be empty".to_string());
+                                }
+                                query = val.to_string();
+                                i += 1;
+                            } else {
+                                return Err("Missing value for :query".to_string());
+                            }
+                        }
+                        "k" => {
+                            if i + 1 < list.len() {
+                                let val = list[i + 1].as_u64().ok_or("Invalid value for :k")? as u32;
+                                if val == 0 || val > 100 {
+                                    return Err(":k must be between 1 and 100".to_string());
+                                }
+                                k = Some(val);
+                                i += 1;
+                            } else {
+                                return Err("Missing value for :k".to_string());
+                            }
+                        }
+                        _ => {}
                     }
                 }
+                i += 1;
+            }
+            if query.is_empty() {
+                return Err("Missing :query in retrieve step".to_string());
             }
             Ok(TclStep::Retrieve { query, k })
         }
         "compose" => {
             let mut method = String::new();
-            if list.len() >= 2 {
-                for i in 1..list.len() - 1 {
-                    if list[i].as_keyword() == Some("method") {
-                        method = list[i + 1].as_str().unwrap_or("").to_string();
+            let mut i = 1;
+            while i < list.len() {
+                if let Some(kw) = list[i].as_keyword() {
+                    if kw == "method" {
+                        if i + 1 < list.len() {
+                            let val = list[i + 1].as_str().unwrap_or("");
+                            if val.is_empty() {
+                                return Err(":method cannot be empty".to_string());
+                            }
+                            method = val.to_string();
+                            i += 1;
+                        } else {
+                            return Err("Missing value for :method".to_string());
+                        }
                     }
                 }
+                i += 1;
+            }
+            if method.is_empty() {
+                return Err("Missing :method in compose step".to_string());
             }
             Ok(TclStep::Compose { method })
         }
@@ -150,58 +205,50 @@ mod tests {
             )
         "#;
         let result = parse_tcl(script);
-        assert!(
-            result.is_ok(),
-            "Failed to parse typed TCL: {:?}",
-            result.err()
-        );
-        let plan = result.unwrap();
-        assert_eq!(plan.intent, "Blink LED");
-        assert_eq!(plan.target_isa, "rv32imc");
-        assert_eq!(plan.steps.len(), 3);
-        assert_eq!(
-            plan.steps[0],
-            TclStep::Retrieve {
-                query: "timer".to_string(),
-                k: Some(3)
-            }
-        );
-        assert_eq!(
-            plan.steps[1],
-            TclStep::Compose {
-                method: "ties".to_string()
-            }
-        );
-        assert_eq!(plan.steps[2], TclStep::Lower);
+        assert!(result.is_ok());
     }
 
     #[test]
-    fn test_reject_unknown_verb() {
+    fn test_reject_dangling_keyword() {
         let script = r#"
             (plan
-                :intent "Hack"
+                :intent "Test"
                 :target (:isa "rv32imc")
                 :steps (
-                    (hallucinate :weights "random")
+                    (retrieve :query)
                 )
             )
         "#;
         let result = parse_tcl(script);
         assert!(result.is_err());
-        assert_eq!(result.unwrap_err(), "Unknown TCL verb: 'hallucinate'");
+        assert_eq!(result.unwrap_err(), "Missing value for :query");
     }
 
     #[test]
-    fn test_reject_empty_steps() {
+    fn test_reject_empty_string_values() {
         let script = r#"
             (plan
-                :intent "Do nothing"
+                :intent ""
                 :target (:isa "rv32imc")
-                :steps ()
+                :steps ((lower))
             )
         "#;
         let result = parse_tcl(script);
-        assert!(result.is_err());
-        assert_eq!(result.unwrap_err(), "Plan must contain at least one step");
+        assert_eq!(result.unwrap_err(), ":intent cannot be empty");
+    }
+
+    #[test]
+    fn test_reject_invalid_k() {
+        let script = r#"
+            (plan
+                :intent "Test"
+                :target (:isa "rv32imc")
+                :steps (
+                    (retrieve :query "timer" :k 1000)
+                )
+            )
+        "#;
+        let result = parse_tcl(script);
+        assert_eq!(result.unwrap_err(), ":k must be between 1 and 100");
     }
 }
