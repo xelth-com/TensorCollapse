@@ -8,6 +8,8 @@ use std::env;
 use tracing::{info, warn};
 use serde::{Serialize, Deserialize};
 
+const VAULT_DIR: &str = "tensor_cloud/skills";
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct SkillManifest {
     pub name: String,
@@ -15,8 +17,18 @@ pub struct SkillManifest {
     pub peripheral_deps: Vec<String>,
 }
 
+pub fn validate_skill_name(name: &str) -> Result<(), String> {
+    if name.is_empty() {
+        return Err("Skill name cannot be empty".to_string());
+    }
+    if !name.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '-') {
+        return Err(format!("Invalid skill name '{}'. Only alphanumeric, '_', and '-' are allowed.", name));
+    }
+    Ok(())
+}
+
 pub fn get_vault_dir() -> PathBuf {
-    PathBuf::from(env::var("TC_VAULT_DIR").unwrap_or_else(|_| "tensor_cloud/skills".to_string()))
+    PathBuf::from(env::var("TC_VAULT_DIR").unwrap_or_else(|_| VAULT_DIR.to_string()))
 }
 
 pub fn init_vault() -> Result<(), String> {
@@ -24,6 +36,11 @@ pub fn init_vault() -> Result<(), String> {
     if !path.exists() {
         info!("Initializing Local Tensor Vault at {:?}", path);
         fs::create_dir_all(&path).map_err(|e| format!("Failed to create vault dir: {}", e))?;
+    } else {
+        let meta = fs::metadata(&path).map_err(|e| format!("Failed to read vault metadata: {}", e))?;
+        if !meta.is_dir() {
+            return Err(format!("Vault path {:?} exists but is not a directory", path));
+        }
     }
     Ok(())
 }
@@ -58,6 +75,7 @@ pub fn list_skills() -> Result<Vec<String>, String> {
 }
 
 pub fn save_manifest(skill_name: &str, manifest: &SkillManifest) -> Result<(), String> {
+    validate_skill_name(skill_name)?;
     let dir = get_vault_dir().join(skill_name);
     if !dir.exists() {
         fs::create_dir_all(&dir).map_err(|e| format!("Failed to create skill directory: {}", e))?;
@@ -72,6 +90,7 @@ pub fn save_manifest(skill_name: &str, manifest: &SkillManifest) -> Result<(), S
 }
 
 pub fn load_manifest(skill_name: &str) -> Result<SkillManifest, String> {
+    validate_skill_name(skill_name)?;
     let path = get_vault_dir().join(skill_name).join("manifest.toml");
 
     let content = fs::read_to_string(&path)
@@ -81,4 +100,10 @@ pub fn load_manifest(skill_name: &str) -> Result<SkillManifest, String> {
         .map_err(|e| format!("TOML parsing error in '{}': {}", skill_name, e))?;
 
     Ok(manifest)
+}
+
+pub fn get_weights_path(skill_name: &str) -> Result<PathBuf, String> {
+    validate_skill_name(skill_name)?;
+    let path = get_vault_dir().join(skill_name).join("delta.safetensors");
+    Ok(path)
 }

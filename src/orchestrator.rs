@@ -2,9 +2,10 @@
 //! Responsible for taking verified TCL ASTs and executing the corresponding
 //! underlying Python/MLIR operations.
 
-use tracing::info;
+use tracing::{info, error};
 use crate::tcl::{TclPlan, TclStep};
 use crate::storage;
+use crate::compose;
 
 pub async fn execute_plan(plan: TclPlan) -> Result<String, String> {
     info!("Orchestrator executing strongly typed plan:");
@@ -23,6 +24,14 @@ pub async fn execute_plan(plan: TclPlan) -> Result<String, String> {
             }
             TclStep::Compose { method } => {
                 info!("    Action: Composing latents via method '{}'", method);
+
+                let base_path = storage::get_vault_dir().join("base_model.safetensors");
+                let mock_delta = storage::get_weights_path("mock_skill").unwrap_or_default();
+
+                if let Err(e) = compose::merge_skills(&base_path, &[&mock_delta], &[1.0]) {
+                    error!("    Composition failed: {}", e);
+                    return Err(format!("Composition step failed: {}", e));
+                }
             }
             TclStep::Lower => {
                 info!("    Action: Passing to Hyperdecoder & MLIR backbone");

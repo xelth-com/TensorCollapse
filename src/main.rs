@@ -6,6 +6,7 @@ mod tcl;
 mod orchestrator;
 mod fingerprint;
 mod storage;
+mod compose;
 
 #[tokio::main]
 async fn main() {
