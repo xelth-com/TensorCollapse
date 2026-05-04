@@ -107,3 +107,20 @@ pub fn get_weights_path(skill_name: &str) -> Result<PathBuf, String> {
     let path = get_vault_dir().join(skill_name).join("delta.safetensors");
     Ok(path)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_validate_skill_name() {
+        assert!(validate_skill_name("valid_name-123").is_ok());
+        assert!(validate_skill_name("timer-isr_v2").is_ok());
+
+        assert!(validate_skill_name("invalid name").is_err(), "Spaces should be rejected");
+        assert!(validate_skill_name("../escaped").is_err(), "Directory traversal should be rejected");
+        assert!(validate_skill_name("/root/skill").is_err(), "Absolute paths should be rejected");
+        assert!(validate_skill_name("unicode_🚀").is_err(), "Unicode/Emojis should be rejected");
+        assert!(validate_skill_name("").is_err(), "Empty names should be rejected");
+    }
+}

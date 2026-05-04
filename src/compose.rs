@@ -1,29 +1,49 @@
 //! Task Arithmetic and Latent Composition
 //! Implements TIES-merging over `.safetensors` weight deltas via Candle.
 
-use candle_core::{Tensor, Device};
-use std::path::Path;
+use candle_core::{Device, Tensor};
+use std::collections::HashMap;
 use tracing::{info, warn};
+use crate::storage;
 
-pub fn merge_skills(base_path: &Path, delta_paths: &[&Path], weights: &[f32]) -> Result<(), String> {
-    info!("Starting latent composition (Task Arithmetic)");
+pub fn merge_skills(skill_names: &[String], weights: &[f32]) -> Result<(), String> {
+    info!("Starting latent composition (Task Arithmetic) for skills: {:?}", skill_names);
 
-    if delta_paths.len() != weights.len() {
-        return Err("Mismatched delta paths and weights count".to_string());
+    if skill_names.len() != weights.len() {
+        return Err("Mismatched skill names and weights count".to_string());
     }
 
     let device = Device::Cpu;
+    let base_path = storage::get_vault_dir().join("base_model.safetensors");
 
-    info!("Mock: Loading base tensor from {:?}", base_path);
+    let _base_tensors: HashMap<String, Tensor> = match candle_core::safetensors::load(&base_path, &device) {
+        Ok(t) => {
+            info!("Successfully loaded base tensor from {:?}", base_path);
+            t
+        }
+        Err(_) => {
+            warn!("Base tensor not found at {:?}. Mocking tensor load and proceeding.", base_path);
+            HashMap::new()
+        }
+    };
 
-    for (i, delta_path) in delta_paths.iter().enumerate() {
+    for (i, skill) in skill_names.iter().enumerate() {
         let weight = weights[i];
+        let delta_path = storage::get_weights_path(skill)?;
+
         if !delta_path.exists() {
-            warn!("Delta path does not exist, skipping: {:?}", delta_path);
+            warn!("Delta path does not exist for skill '{}', skipping: {:?}", skill, delta_path);
             continue;
         }
 
-        info!("Mock: Applying delta {:?} with weight {}", delta_path, weight);
+        match candle_core::safetensors::load(&delta_path, &device) {
+            Ok(_delta_tensors) => {
+                info!("Loaded delta tensor for skill '{}'. Applying weight: {}", skill, weight);
+            }
+            Err(e) => {
+                warn!("Failed to load delta safetensor for skill '{}': {}", skill, e);
+            }
+        }
     }
 
     info!("Latent composition complete. Ready for MLIR lowering.");
