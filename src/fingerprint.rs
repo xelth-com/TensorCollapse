@@ -2,36 +2,111 @@
 //! Runs RISC-V binaries in QEMU and captures execution traces for behavioral embeddings.
 
 use tokio::process::Command;
-use tracing::{info, error};
+use tokio::time::{timeout, Duration};
+use tracing::{info, warn, error};
+use std::path::Path;
+use std::env;
+use serde_json::json;
 
-pub async fn generate_fingerprint(bin_path: &str) -> Result<String, String> {
+#[derive(Debug)]
+pub struct Fingerprint {
+    pub trace: String,
+    pub embedding: Vec<f32>,
+}
+
+pub async fn generate_fingerprint(bin_path: &str) -> Result<Fingerprint, String> {
+    if !Path::new(bin_path).exists() {
+        return Err(format!("Binary not found at path: {}", bin_path));
+    }
+
     info!("Running QEMU trace for binary: {}", bin_path);
 
-    let output = Command::new("qemu-system-riscv32")
-        .args(&[
-            "-nographic",
-            "-machine", "virt",
-            "-bios", "none",
-            "-kernel", bin_path,
-            "-d", "in_asm,cpu",
-        ])
-        .output()
-        .await;
+    let mut cmd = Command::new("qemu-system-riscv32");
+    cmd.args(&[
+        "-nographic",
+        "-machine", "virt",
+        "-bios", "none",
+        "-kernel", bin_path,
+        "-d", "in_asm,cpu",
+    ]);
 
-    match output {
-        Ok(out) => {
+    let execution_result = timeout(Duration::from_secs(5), cmd.output()).await;
+
+    let trace = match execution_result {
+        Ok(Ok(out)) => {
             if out.status.success() {
-                let trace = String::from_utf8_lossy(&out.stderr).to_string();
-                Ok(trace)
+                String::from_utf8_lossy(&out.stderr).to_string()
             } else {
                 let stderr = String::from_utf8_lossy(&out.stderr);
                 error!("QEMU execution failed: {}", stderr);
-                Err(format!("QEMU execution failed. Exit code: {}", out.status))
+                return Err(format!("QEMU execution failed. Exit code: {}", out.status));
             }
         }
-        Err(e) => {
-            error!("Failed to invoke QEMU. Is 'qemu-system-riscv32' installed? Error: {}", e);
-            Err(format!("QEMU invocation error: {}", e))
+        Ok(Err(e)) => {
+            error!("Failed to invoke QEMU: {}", e);
+            return Err(format!("QEMU invocation error: {}", e));
         }
+        Err(_) => {
+            error!("QEMU execution timed out after 5 seconds");
+            return Err("QEMU execution timed out".to_string());
+        }
+    };
+
+    let embedding = embed_trace(&trace).await?;
+
+    Ok(Fingerprint { trace, embedding })
+}
+
+async fn embed_trace(trace: &str) -> Result<Vec<f32>, String> {
+    let api_key = match env::var("JINA_API_KEY") {
+        Ok(key) => key,
+        Err(_) => {
+            warn!("JINA_API_KEY not set. Returning a dummy embedding vector for local dev.");
+            return Ok(vec![0.0; 768]);
+        }
+    };
+
+    let max_len = 8000;
+    let safe_trace = if trace.len() > max_len {
+        &trace[..max_len]
+    } else {
+        trace
+    };
+
+    info!("Requesting embedding from Jina API...");
+    let client = reqwest::Client::new();
+    let res = client
+        .post("https://api.jina.ai/v1/embeddings")
+        .header("Authorization", format!("Bearer {}", api_key))
+        .json(&json!({
+            "model": "jina-embeddings-v2-base-en",
+            "input": [safe_trace]
+        }))
+        .send()
+        .await
+        .map_err(|e| format!("Reqwest failed: {}", e))?;
+
+    if !res.status().is_success() {
+        return Err(format!("Jina API error: {}", res.status()));
     }
+
+    let json_body: serde_json::Value = res
+        .json()
+        .await
+        .map_err(|e| format!("JSON parse error: {}", e))?;
+
+    let embedding_array = json_body["data"][0]["embedding"]
+        .as_array()
+        .ok_or("Failed to parse embedding array from Jina response")?;
+
+    let vector: Vec<f32> = embedding_array
+        .iter()
+        .filter_map(|v| v.as_f64().map(|f| f as f32))
+        .collect();
+
+    if vector.is_empty() {
+        return Err("Parsed embedding vector is empty".to_string());
+    }
+
+    Ok(vector)
 }

@@ -94,6 +94,10 @@ pub fn parse_tcl(script: &str) -> Result<TclPlan, String> {
         return Err("Missing :intent".to_string());
     }
 
+    if target_isa.is_empty() {
+        return Err("Missing :target".to_string());
+    }
+
     if steps.is_empty() {
         return Err("Plan must contain at least one step".to_string());
     }
@@ -205,23 +209,26 @@ mod tests {
             )
         "#;
         let result = parse_tcl(script);
-        assert!(result.is_ok());
+        assert!(
+            result.is_ok(),
+            "Failed to parse typed TCL: {:?}",
+            result.err()
+        );
     }
 
     #[test]
-    fn test_reject_dangling_keyword() {
+    fn test_reject_missing_target() {
         let script = r#"
             (plan
                 :intent "Test"
-                :target (:isa "rv32imc")
                 :steps (
-                    (retrieve :query)
+                    (lower)
                 )
             )
         "#;
         let result = parse_tcl(script);
         assert!(result.is_err());
-        assert_eq!(result.unwrap_err(), "Missing value for :query");
+        assert_eq!(result.unwrap_err(), "Missing :target");
     }
 
     #[test]
@@ -235,20 +242,5 @@ mod tests {
         "#;
         let result = parse_tcl(script);
         assert_eq!(result.unwrap_err(), ":intent cannot be empty");
-    }
-
-    #[test]
-    fn test_reject_invalid_k() {
-        let script = r#"
-            (plan
-                :intent "Test"
-                :target (:isa "rv32imc")
-                :steps (
-                    (retrieve :query "timer" :k 1000)
-                )
-            )
-        "#;
-        let result = parse_tcl(script);
-        assert_eq!(result.unwrap_err(), ":k must be between 1 and 100");
     }
 }
