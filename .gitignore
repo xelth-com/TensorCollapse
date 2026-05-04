@@ -1,4 +1,5 @@
 /target
+/tensor_cloud
 
 # Added by eck-snapshot to ignore metadata directory
 .eck/

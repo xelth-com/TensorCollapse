@@ -67,11 +67,7 @@ async fn embed_trace(trace: &str) -> Result<Vec<f32>, String> {
     };
 
     let max_len = 8000;
-    let safe_trace = if trace.len() > max_len {
-        &trace[..max_len]
-    } else {
-        trace
-    };
+    let safe_trace: String = trace.chars().take(max_len).collect();
 
     info!("Requesting embedding from Jina API...");
     let client = reqwest::Client::new();

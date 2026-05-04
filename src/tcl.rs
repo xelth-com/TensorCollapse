@@ -243,4 +243,35 @@ mod tests {
         let result = parse_tcl(script);
         assert_eq!(result.unwrap_err(), ":intent cannot be empty");
     }
+
+    #[test]
+    fn test_reject_dangling_keyword() {
+        let script = r#"
+            (plan
+                :intent "Test"
+                :target (:isa "rv32imc")
+                :steps (
+                    (retrieve :query)
+                )
+            )
+        "#;
+        let result = parse_tcl(script);
+        assert!(result.is_err());
+        assert_eq!(result.unwrap_err(), "Missing value for :query");
+    }
+
+    #[test]
+    fn test_reject_invalid_k() {
+        let script = r#"
+            (plan
+                :intent "Test"
+                :target (:isa "rv32imc")
+                :steps (
+                    (retrieve :query "timer" :k 1000)
+                )
+            )
+        "#;
+        let result = parse_tcl(script);
+        assert_eq!(result.unwrap_err(), ":k must be between 1 and 100");
+    }
 }
