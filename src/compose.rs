@@ -1,5 +1,5 @@
 //! Task Arithmetic and Latent Composition
-//! Implements TIES-merging over `.safetensors` weight deltas via Candle.
+//! Implements tensor math over `.safetensors` weight deltas via Candle.
 
 use candle_core::{Device, Tensor};
 use std::collections::HashMap;
@@ -16,19 +16,19 @@ pub fn merge_skills(skill_names: &[String], weights: &[f32]) -> Result<(), Strin
     let device = Device::Cpu;
     let base_path = storage::get_vault_dir().join("base_model.safetensors");
 
-    let _base_tensors: HashMap<String, Tensor> = match candle_core::safetensors::load(&base_path, &device) {
+    let base_tensors: HashMap<String, Tensor> = match candle_core::safetensors::load(&base_path, &device) {
         Ok(t) => {
             info!("Successfully loaded base tensor from {:?}", base_path);
             t
         }
-        Err(_) => {
-            warn!("Base tensor not found at {:?}. Mocking tensor load and proceeding.", base_path);
+        Err(e) => {
+            warn!("Base tensor not found at {:?} ({}). Mocking empty base and proceeding.", base_path, e);
             HashMap::new()
         }
     };
 
+    let mut loaded_deltas: Vec<HashMap<String, Tensor>> = Vec::new();
     for (i, skill) in skill_names.iter().enumerate() {
-        let weight = weights[i];
         let delta_path = storage::get_weights_path(skill)?;
 
         if !delta_path.exists() {
@@ -37,8 +37,9 @@ pub fn merge_skills(skill_names: &[String], weights: &[f32]) -> Result<(), Strin
         }
 
         match candle_core::safetensors::load(&delta_path, &device) {
-            Ok(_delta_tensors) => {
-                info!("Loaded delta tensor for skill '{}'. Applying weight: {}", skill, weight);
+            Ok(delta_tensors) => {
+                info!("Loaded delta tensor for skill '{}'. Applying weight: {}", skill, weights[i]);
+                loaded_deltas.push(delta_tensors);
             }
             Err(e) => {
                 warn!("Failed to load delta safetensor for skill '{}': {}", skill, e);
@@ -46,7 +47,97 @@ pub fn merge_skills(skill_names: &[String], weights: &[f32]) -> Result<(), Strin
         }
     }
 
-    info!("Latent composition complete. Ready for MLIR lowering.");
+    if base_tensors.is_empty() && loaded_deltas.is_empty() {
+        info!("No real tensors loaded. Skipping math operations.");
+        return Ok(());
+    }
+
+    info!("Executing Tensor Math: Base + sum(Weight * Delta)");
+    let mut merged_tensors: HashMap<String, Tensor> = HashMap::new();
+
+    for (name, base_tensor) in base_tensors.iter() {
+        let mut accumulated_delta = base_tensor.zeros_like().map_err(|e| e.to_string())?;
+
+        for (idx, delta_map) in loaded_deltas.iter().enumerate() {
+            if let Some(delta_tensor) = delta_map.get(name) {
+                if base_tensor.shape() != delta_tensor.shape() {
+                    warn!("Shape mismatch for tensor '{}' in delta {}. Skipping this delta.", name, idx);
+                    continue;
+                }
+
+                let weight = weights[idx];
+                let weight_tensor = Tensor::new(weight as f32, &device).map_err(|e| e.to_string())?;
+
+                let scaled_delta = delta_tensor.broadcast_mul(&weight_tensor).map_err(|e| e.to_string())?;
+
+                accumulated_delta = accumulated_delta.add(&scaled_delta).map_err(|e| e.to_string())?;
+            } else {
+                warn!("Tensor '{}' missing in delta {}.", name, idx);
+            }
+        }
+
+        let final_tensor = base_tensor.add(&accumulated_delta).map_err(|e| e.to_string())?;
+        merged_tensors.insert(name.clone(), final_tensor);
+    }
+
+    let output_path = storage::get_vault_dir().join("composite_output.safetensors");
+    info!("Saving composite tensor to {:?}", output_path);
+
+    if !merged_tensors.is_empty() {
+        candle_core::safetensors::save(&merged_tensors, &output_path)
+            .map_err(|e| format!("Failed to save composite safetensors: {}", e))?;
+        info!("Latent composition complete and artifact saved. Ready for MLIR lowering.");
+    } else {
+        warn!("Merged tensors hashmap is empty. Nothing to save.");
+    }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    // This test mutates TC_VAULT_DIR. If future tests also touch it, gate them
+    // behind serial_test or a per-test mutex.
+    #[test]
+    fn test_merge_skills_weighted_sum() {
+        let tmp = std::env::temp_dir().join("tc_compose_math_test");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        unsafe { std::env::set_var("TC_VAULT_DIR", &tmp); }
+
+        let device = Device::Cpu;
+
+        let base = Tensor::from_vec(vec![1.0f32, 1.0, 1.0, 1.0], (2, 2), &device).unwrap();
+        let mut base_map = HashMap::new();
+        base_map.insert("layer.weight".to_string(), base);
+        candle_core::safetensors::save(&base_map, tmp.join("base_model.safetensors")).unwrap();
+
+        let delta = Tensor::from_vec(vec![0.5f32, 0.5, 0.5, 0.5], (2, 2), &device).unwrap();
+        let mut delta_map = HashMap::new();
+        delta_map.insert("layer.weight".to_string(), delta);
+        let skill_dir = tmp.join("test_skill");
+        fs::create_dir_all(&skill_dir).unwrap();
+        candle_core::safetensors::save(&delta_map, skill_dir.join("delta.safetensors")).unwrap();
+
+        merge_skills(&["test_skill".to_string()], &[2.0]).expect("merge should succeed");
+
+        let composite = candle_core::safetensors::load(
+            tmp.join("composite_output.safetensors"),
+            &device,
+        )
+        .expect("composite should load");
+
+        let result = composite.get("layer.weight").expect("layer.weight present");
+        let values: Vec<f32> = result.flatten_all().unwrap().to_vec1().unwrap();
+
+        // base (1.0) + 2.0 * delta (0.5) = 2.0
+        for v in &values {
+            assert!((v - 2.0).abs() < 1e-6, "expected 2.0, got {}", v);
+        }
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
 }
