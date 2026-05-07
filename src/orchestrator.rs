@@ -6,6 +6,7 @@ use tracing::{info, error, warn};
 use crate::tcl::{TclPlan, TclStep};
 use crate::storage;
 use crate::compose;
+use crate::fingerprint;
 
 #[derive(Default)]
 pub struct ExecutionContext {
@@ -19,19 +20,35 @@ pub async fn execute_plan(plan: TclPlan) -> Result<String, String> {
     info!("  Steps count: {}", plan.steps.len());
 
     let mut context = ExecutionContext::default();
+    let vault_dir = storage::get_vault_dir();
 
     for (i, step) in plan.steps.iter().enumerate() {
         info!(">>> Step {}: {:?}", i + 1, step);
 
         match step {
             TclStep::Retrieve { query, k } => {
-                info!("    Action: Querying Tensor Vault for '{}' (Limit: {:?})", query, k);
+                let limit = k.unwrap_or(1) as usize;
+                info!("    Action: Semantic Search for '{}' (Limit: {})", query, limit);
 
-                if storage::validate_skill_name(query).is_ok() {
-                    context.retrieved_skills.push(query.clone());
-                    info!("    Retrieved skill added to context: {}", query);
-                } else {
-                    warn!("    Query '{}' is not a valid skill name. Skipping.", query);
+                match fingerprint::embed_text(query).await {
+                    Ok(query_embedding) => {
+                        match storage::search_skills(&vault_dir, &query_embedding, limit) {
+                            Ok(found_skills) => {
+                                if found_skills.is_empty() {
+                                    warn!("    No skills matched the query.");
+                                } else {
+                                    for s in found_skills {
+                                        context.retrieved_skills.push(s.clone());
+                                        info!("    Retrieved skill added to context: {}", s);
+                                    }
+                                }
+                            }
+                            Err(e) => warn!("    Skill search failed: {}", e),
+                        }
+                    }
+                    Err(e) => {
+                        warn!("    Failed to embed query '{}': {}", query, e);
+                    }
                 }
             }
             TclStep::Compose { method } => {
@@ -44,7 +61,7 @@ pub async fn execute_plan(plan: TclPlan) -> Result<String, String> {
 
                 let weights = vec![1.0; context.retrieved_skills.len()];
 
-                if let Err(e) = compose::merge_skills(&context.retrieved_skills, &weights) {
+                if let Err(e) = compose::merge_skills(&vault_dir, &context.retrieved_skills, &weights) {
                     error!("    Composition failed: {}", e);
                     return Err(format!("Composition step failed: {}", e));
                 }

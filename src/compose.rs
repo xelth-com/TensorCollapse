@@ -3,10 +3,12 @@
 
 use candle_core::{Device, Tensor};
 use std::collections::HashMap;
+use std::path::Path;
 use tracing::{info, warn};
 use crate::storage;
 
-pub fn merge_skills(skill_names: &[String], weights: &[f32]) -> Result<(), String> {
+/// Merges multiple skill weight deltas using Linear Task Arithmetic (Weighted Sum).
+pub fn merge_skills(vault_dir: &Path, skill_names: &[String], weights: &[f32]) -> Result<(), String> {
     info!("Starting latent composition (Task Arithmetic) for skills: {:?}", skill_names);
 
     if skill_names.len() != weights.len() {
@@ -14,7 +16,7 @@ pub fn merge_skills(skill_names: &[String], weights: &[f32]) -> Result<(), Strin
     }
 
     let device = Device::Cpu;
-    let base_path = storage::get_vault_dir().join("base_model.safetensors");
+    let base_path = vault_dir.join("base_model.safetensors");
 
     let base_tensors: HashMap<String, Tensor> = match candle_core::safetensors::load(&base_path, &device) {
         Ok(t) => {
@@ -29,7 +31,7 @@ pub fn merge_skills(skill_names: &[String], weights: &[f32]) -> Result<(), Strin
 
     let mut loaded_deltas: Vec<HashMap<String, Tensor>> = Vec::new();
     for (i, skill) in skill_names.iter().enumerate() {
-        let delta_path = storage::get_weights_path(skill)?;
+        let delta_path = storage::get_weights_path(vault_dir, skill)?;
 
         if !delta_path.exists() {
             warn!("Delta path does not exist for skill '{}', skipping: {:?}", skill, delta_path);
@@ -80,7 +82,7 @@ pub fn merge_skills(skill_names: &[String], weights: &[f32]) -> Result<(), Strin
         merged_tensors.insert(name.clone(), final_tensor);
     }
 
-    let output_path = storage::get_vault_dir().join("composite_output.safetensors");
+    let output_path = vault_dir.join("composite_output.safetensors");
     info!("Saving composite tensor to {:?}", output_path);
 
     if !merged_tensors.is_empty() {
@@ -99,14 +101,11 @@ mod tests {
     use super::*;
     use std::fs;
 
-    // This test mutates TC_VAULT_DIR. If future tests also touch it, gate them
-    // behind serial_test or a per-test mutex.
     #[test]
     fn test_merge_skills_weighted_sum() {
-        let tmp = std::env::temp_dir().join("tc_compose_math_test");
+        let tmp = std::env::temp_dir().join("tc_compose_math_test_v2");
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).unwrap();
-        unsafe { std::env::set_var("TC_VAULT_DIR", &tmp); }
 
         let device = Device::Cpu;
 
@@ -122,7 +121,7 @@ mod tests {
         fs::create_dir_all(&skill_dir).unwrap();
         candle_core::safetensors::save(&delta_map, skill_dir.join("delta.safetensors")).unwrap();
 
-        merge_skills(&["test_skill".to_string()], &[2.0]).expect("merge should succeed");
+        merge_skills(&tmp, &["test_skill".to_string()], &[2.0]).expect("merge should succeed");
 
         let composite = candle_core::safetensors::load(
             tmp.join("composite_output.safetensors"),
@@ -133,7 +132,6 @@ mod tests {
         let result = composite.get("layer.weight").expect("layer.weight present");
         let values: Vec<f32> = result.flatten_all().unwrap().to_vec1().unwrap();
 
-        // base (1.0) + 2.0 * delta (0.5) = 2.0
         for v in &values {
             assert!((v - 2.0).abs() < 1e-6, "expected 2.0, got {}", v);
         }

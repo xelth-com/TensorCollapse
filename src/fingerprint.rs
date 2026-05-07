@@ -52,22 +52,23 @@ pub async fn generate_fingerprint(bin_path: &str) -> Result<Fingerprint, String>
         }
     };
 
-    let embedding = embed_trace(&trace).await?;
+    let embedding = embed_text(&trace).await?;
 
     Ok(Fingerprint { trace, embedding })
 }
 
-async fn embed_trace(trace: &str) -> Result<Vec<f32>, String> {
+/// Converts text into a semantic vector using Jina Embeddings API.
+pub async fn embed_text(text: &str) -> Result<Vec<f32>, String> {
     let api_key = match env::var("JINA_API_KEY") {
         Ok(key) => key,
         Err(_) => {
             warn!("JINA_API_KEY not set. Returning a dummy embedding vector for local dev.");
-            return Ok(vec![0.0; 768]);
+            return Ok(vec![0.1; 768]); // 0.1 prevents division by zero in cosine similarity
         }
     };
 
     let max_len = 8000;
-    let safe_trace: String = trace.chars().take(max_len).collect();
+    let safe_text: String = text.chars().take(max_len).collect();
 
     info!("Requesting embedding from Jina API...");
     let client = reqwest::Client::new();
@@ -76,7 +77,7 @@ async fn embed_trace(trace: &str) -> Result<Vec<f32>, String> {
         .header("Authorization", format!("Bearer {}", api_key))
         .json(&json!({
             "model": "jina-embeddings-v2-base-en",
-            "input": [safe_trace]
+            "input":[safe_text]
         }))
         .send()
         .await
