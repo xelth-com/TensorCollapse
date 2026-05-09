@@ -7,6 +7,7 @@ use crate::tcl::{TclPlan, TclStep};
 use crate::storage;
 use crate::compose;
 use crate::fingerprint;
+use crate::lower;
 use std::path::Path;
 
 #[derive(Default)]
@@ -72,6 +73,16 @@ pub async fn execute_plan(
             }
             TclStep::Lower => {
                 info!("    Action: Passing to Hyperdecoder & MLIR backbone");
+
+                match lower::generate_mlir(vault_dir).await {
+                    Ok(mlir_path) => {
+                        info!("    Successfully lowered to MLIR: {:?}", mlir_path);
+                    }
+                    Err(e) => {
+                        error!("    Lowering failed: {}", e);
+                        return Err(format!("Lowering step failed: {}", e));
+                    }
+                }
             }
         }
     }

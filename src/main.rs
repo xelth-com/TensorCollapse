@@ -7,6 +7,7 @@ mod orchestrator;
 mod fingerprint;
 mod storage;
 mod compose;
+mod lower;
 
 #[tokio::main]
 async fn main() {
