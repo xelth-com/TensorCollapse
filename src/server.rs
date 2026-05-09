@@ -7,17 +7,31 @@ use axum::{
     response::IntoResponse,
     http::StatusCode,
     body::Bytes,
+    extract::State,
 };
 use tokio::net::TcpListener;
 use tracing::{info, error};
 use std::env;
+use std::path::PathBuf;
 
 use crate::tcl;
 use crate::orchestrator;
 
-pub async fn start_server() {
+#[derive(Clone)]
+pub struct AppState {
+    pub vault_dir: PathBuf,
+    pub http_client: reqwest::Client,
+}
+
+pub async fn start_server(vault_dir: PathBuf, http_client: reqwest::Client) {
+    let state = AppState {
+        vault_dir,
+        http_client,
+    };
+
     let app = Router::new()
-        .route("/execute", post(execute_tcl_handler));
+        .route("/execute", post(execute_tcl_handler))
+        .with_state(state);
 
     let bind_addr = env::var("TC_BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".to_string());
 
@@ -33,7 +47,10 @@ pub async fn start_server() {
     }
 }
 
-async fn execute_tcl_handler(body: Bytes) -> impl IntoResponse {
+async fn execute_tcl_handler(
+    State(state): State<AppState>,
+    body: Bytes,
+) -> impl IntoResponse {
     let tcl_script = match String::from_utf8(body.to_vec()) {
         Ok(s) => s,
         Err(_) => return (StatusCode::BAD_REQUEST, "Invalid UTF-8".to_string()),
@@ -49,7 +66,7 @@ async fn execute_tcl_handler(body: Bytes) -> impl IntoResponse {
         }
     };
 
-    match orchestrator::execute_plan(plan).await {
+    match orchestrator::execute_plan(plan, &state.vault_dir, &state.http_client).await {
         Ok(result) => (StatusCode::OK, result),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e),
     }

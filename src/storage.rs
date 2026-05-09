@@ -130,7 +130,12 @@ pub fn search_skills(vault_dir: &Path, query_embedding: &[f32], k: usize) -> Res
                     if let Ok(manifest) = load_manifest(vault_dir, &skill_name) {
                         if let Some(emb) = manifest.embedding {
                             let score = cosine_similarity(query_embedding, &emb);
-                            scored_skills.push((skill_name, score));
+                            // Safety guard against NaN or Inf values corrupting the sort
+                            if score.is_finite() {
+                                scored_skills.push((skill_name, score));
+                            } else {
+                                warn!("Invalid cosine similarity score ({}) for skill '{}'", score, skill_name);
+                            }
                         }
                     }
                 }

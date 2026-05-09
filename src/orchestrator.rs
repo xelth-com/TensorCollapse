@@ -7,20 +7,24 @@ use crate::tcl::{TclPlan, TclStep};
 use crate::storage;
 use crate::compose;
 use crate::fingerprint;
+use std::path::Path;
 
 #[derive(Default)]
 pub struct ExecutionContext {
     pub retrieved_skills: Vec<String>,
 }
 
-pub async fn execute_plan(plan: TclPlan) -> Result<String, String> {
+pub async fn execute_plan(
+    plan: TclPlan,
+    vault_dir: &Path,
+    http_client: &reqwest::Client,
+) -> Result<String, String> {
     info!("Orchestrator executing strongly typed plan:");
     info!("  Intent: {}", plan.intent);
     info!("  Target ISA: {}", plan.target_isa);
     info!("  Steps count: {}", plan.steps.len());
 
     let mut context = ExecutionContext::default();
-    let vault_dir = storage::get_vault_dir();
 
     for (i, step) in plan.steps.iter().enumerate() {
         info!(">>> Step {}: {:?}", i + 1, step);
@@ -30,9 +34,9 @@ pub async fn execute_plan(plan: TclPlan) -> Result<String, String> {
                 let limit = k.unwrap_or(1) as usize;
                 info!("    Action: Semantic Search for '{}' (Limit: {})", query, limit);
 
-                match fingerprint::embed_text(query).await {
+                match fingerprint::embed_text(query, http_client).await {
                     Ok(query_embedding) => {
-                        match storage::search_skills(&vault_dir, &query_embedding, limit) {
+                        match storage::search_skills(vault_dir, &query_embedding, limit) {
                             Ok(found_skills) => {
                                 if found_skills.is_empty() {
                                     warn!("    No skills matched the query.");
@@ -61,7 +65,7 @@ pub async fn execute_plan(plan: TclPlan) -> Result<String, String> {
 
                 let weights = vec![1.0; context.retrieved_skills.len()];
 
-                if let Err(e) = compose::merge_skills(&vault_dir, &context.retrieved_skills, &weights) {
+                if let Err(e) = compose::merge_skills(vault_dir, &context.retrieved_skills, &weights) {
                     error!("    Composition failed: {}", e);
                     return Err(format!("Composition step failed: {}", e));
                 }

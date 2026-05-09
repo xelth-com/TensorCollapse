@@ -19,5 +19,7 @@ async fn main() {
         std::process::exit(1);
     }
 
-    server::start_server().await;
+    let http_client = reqwest::Client::new();
+
+    server::start_server(vault_dir, http_client).await;
 }

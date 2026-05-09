@@ -14,7 +14,7 @@ pub struct Fingerprint {
     pub embedding: Vec<f32>,
 }
 
-pub async fn generate_fingerprint(bin_path: &str) -> Result<Fingerprint, String> {
+pub async fn generate_fingerprint(bin_path: &str, client: &reqwest::Client) -> Result<Fingerprint, String> {
     if !Path::new(bin_path).exists() {
         return Err(format!("Binary not found at path: {}", bin_path));
     }
@@ -52,18 +52,19 @@ pub async fn generate_fingerprint(bin_path: &str) -> Result<Fingerprint, String>
         }
     };
 
-    let embedding = embed_text(&trace).await?;
+    let embedding = embed_text(&trace, client).await?;
 
     Ok(Fingerprint { trace, embedding })
 }
 
 /// Converts text into a semantic vector using Jina Embeddings API.
-pub async fn embed_text(text: &str) -> Result<Vec<f32>, String> {
+pub async fn embed_text(text: &str, client: &reqwest::Client) -> Result<Vec<f32>, String> {
     let api_key = match env::var("JINA_API_KEY") {
         Ok(key) => key,
         Err(_) => {
             warn!("JINA_API_KEY not set. Returning a dummy embedding vector for local dev.");
-            return Ok(vec![0.1; 768]); // 0.1 prevents division by zero in cosine similarity
+            // Return 0.1 instead of 0.0 to prevent division by zero in cosine similarity
+            return Ok(vec![0.1; 768]);
         }
     };
 
@@ -71,7 +72,6 @@ pub async fn embed_text(text: &str) -> Result<Vec<f32>, String> {
     let safe_text: String = text.chars().take(max_len).collect();
 
     info!("Requesting embedding from Jina API...");
-    let client = reqwest::Client::new();
     let res = client
         .post("https://api.jina.ai/v1/embeddings")
         .header("Authorization", format!("Bearer {}", api_key))
