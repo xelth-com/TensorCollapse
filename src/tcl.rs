@@ -11,6 +11,8 @@ pub enum TclStep {
     Retrieve { query: String, k: Option<u32> },
     Compose { method: String },
     Lower,
+    Verify { on: String },
+    Flash { device: String },
 }
 
 #[derive(Debug)]
@@ -187,6 +189,56 @@ fn parse_step(val: &Value) -> Result<TclStep, String> {
             Ok(TclStep::Compose { method })
         }
         "lower" => Ok(TclStep::Lower),
+        "verify" => {
+            let mut on = String::new();
+            let mut i = 1;
+            while i < list.len() {
+                if let Some(kw) = list[i].as_keyword() {
+                    if kw == "on" {
+                        if i + 1 < list.len() {
+                            let val = list[i + 1].as_str().unwrap_or("");
+                            if val.is_empty() {
+                                return Err(":on cannot be empty".to_string());
+                            }
+                            on = val.to_string();
+                            i += 1;
+                        } else {
+                            return Err("Missing value for :on".to_string());
+                        }
+                    }
+                }
+                i += 1;
+            }
+            if on.is_empty() {
+                return Err("Missing :on in verify step".to_string());
+            }
+            Ok(TclStep::Verify { on })
+        }
+        "flash" => {
+            let mut device = String::new();
+            let mut i = 1;
+            while i < list.len() {
+                if let Some(kw) = list[i].as_keyword() {
+                    if kw == "device" {
+                        if i + 1 < list.len() {
+                            let val = list[i + 1].as_str().unwrap_or("");
+                            if val.is_empty() {
+                                return Err(":device cannot be empty".to_string());
+                            }
+                            device = val.to_string();
+                            i += 1;
+                        } else {
+                            return Err("Missing value for :device".to_string());
+                        }
+                    }
+                }
+                i += 1;
+            }
+            if device.is_empty() {
+                return Err("Missing :device in flash step".to_string());
+            }
+            Ok(TclStep::Flash { device })
+        }
         _ => Err(format!("Unknown TCL verb: '{}'", verb)),
     }
 }
@@ -205,6 +257,8 @@ mod tests {
                     (retrieve :query "timer" :k 3)
                     (compose :method "ties")
                     (lower)
+                    (verify :on "qemu-rv32")
+                    (flash :device "/dev/ttyACM0")
                 )
             )
         "#;
@@ -214,6 +268,18 @@ mod tests {
             "Failed to parse typed TCL: {:?}",
             result.err()
         );
+        let plan = result.unwrap();
+        assert_eq!(plan.steps.len(), 5);
+        if let TclStep::Verify { on } = &plan.steps[3] {
+            assert_eq!(on, "qemu-rv32");
+        } else {
+            panic!("Expected Verify step");
+        }
+        if let TclStep::Flash { device } = &plan.steps[4] {
+            assert_eq!(device, "/dev/ttyACM0");
+        } else {
+            panic!("Expected Flash step");
+        }
     }
 
     #[test]

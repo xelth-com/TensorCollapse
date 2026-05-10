@@ -8,6 +8,7 @@ mod fingerprint;
 mod storage;
 mod compose;
 mod lower;
+mod compile;
 
 #[tokio::main]
 async fn main() {

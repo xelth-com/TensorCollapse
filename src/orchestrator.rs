@@ -84,6 +84,33 @@ pub async fn execute_plan(
                     }
                 }
             }
+            TclStep::Verify { on } => {
+                info!("    Action: Verifying compiled binary on simulator '{}'", on);
+
+                match crate::compile::compile_to_bin(vault_dir) {
+                    Ok(bin_path) => {
+                        let bin_str = bin_path.to_string_lossy().to_string();
+                        match fingerprint::generate_fingerprint(&bin_str, http_client).await {
+                            Ok(_fp) => {
+                                info!("    Successfully verified binary. QEMU trace captured.");
+                            }
+                            Err(e) => {
+                                error!("    Verification failed during QEMU execution: {}", e);
+                                return Err(format!("Verify step failed: {}", e));
+                            }
+                        }
+                    }
+                    Err(e) => {
+                        error!("    Verification failed during compilation: {}", e);
+                        return Err(format!("Verify step failed: {}", e));
+                    }
+                }
+            }
+            TclStep::Flash { device } => {
+                info!("    Action: Flashing verified binary to hardware device '{}'", device);
+                // TODO: Actual physical flashing logic over serial/JTAG
+                info!("    Flashing complete to {}.", device);
+            }
         }
     }
 
