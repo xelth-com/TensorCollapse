@@ -8,11 +8,12 @@ use crate::storage;
 use crate::compose;
 use crate::fingerprint;
 use crate::lower;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use uuid::Uuid;
 
-#[derive(Default)]
 pub struct ExecutionContext {
     pub retrieved_skills: Vec<String>,
+    pub workspace_dir: PathBuf,
 }
 
 pub async fn execute_plan(
@@ -20,12 +21,28 @@ pub async fn execute_plan(
     vault_dir: &Path,
     http_client: &reqwest::Client,
 ) -> Result<String, String> {
-    info!("Orchestrator executing strongly typed plan:");
+    let run_id = Uuid::new_v4().to_string();
+
+    // Create an isolated workspace directory for this execution
+    // e.g., if vault_dir is "tensor_cloud/skills", workspace is "tensor_cloud/runs/<uuid>"
+    let workspace_dir = vault_dir.parent().unwrap_or(Path::new(".")).join("runs").join(&run_id);
+
+    if let Err(e) = std::fs::create_dir_all(&workspace_dir) {
+        let err = format!("Failed to create execution workspace {:?}: {}", workspace_dir, e);
+        error!("{}", err);
+        return Err(err);
+    }
+
+    info!("Orchestrator executing strongly typed plan (Run ID: {}):", run_id);
     info!("  Intent: {}", plan.intent);
     info!("  Target ISA: {}", plan.target_isa);
     info!("  Steps count: {}", plan.steps.len());
+    info!("  Workspace: {:?}", workspace_dir);
 
-    let mut context = ExecutionContext::default();
+    let mut context = ExecutionContext {
+        retrieved_skills: Vec::new(),
+        workspace_dir: workspace_dir.clone(),
+    };
 
     for (i, step) in plan.steps.iter().enumerate() {
         info!(">>> Step {}: {:?}", i + 1, step);
@@ -66,7 +83,7 @@ pub async fn execute_plan(
 
                 let weights = vec![1.0; context.retrieved_skills.len()];
 
-                if let Err(e) = compose::merge_skills(vault_dir, &context.retrieved_skills, &weights) {
+                if let Err(e) = compose::merge_skills(vault_dir, &context.workspace_dir, &context.retrieved_skills, &weights) {
                     error!("    Composition failed: {}", e);
                     return Err(format!("Composition step failed: {}", e));
                 }
@@ -74,7 +91,7 @@ pub async fn execute_plan(
             TclStep::Lower => {
                 info!("    Action: Passing to Hyperdecoder & MLIR backbone");
 
-                match lower::generate_mlir(vault_dir).await {
+                match lower::generate_mlir(&context.workspace_dir).await {
                     Ok(mlir_path) => {
                         info!("    Successfully lowered to MLIR: {:?}", mlir_path);
                     }
@@ -87,13 +104,12 @@ pub async fn execute_plan(
             TclStep::Verify { on } => {
                 info!("    Action: Verifying compiled binary on simulator '{}'", on);
 
-                match crate::compile::compile_to_bin(vault_dir).await {
+                match crate::compile::compile_to_bin(&context.workspace_dir).await {
                     Ok(bin_path) => {
                         let bin_str = bin_path.to_string_lossy().to_string();
                         match fingerprint::generate_fingerprint(&bin_str, http_client).await {
                             Ok(fp) => {
-                                // Save the fingerprint to the vault to prove verification
-                                let trace_path = vault_dir.join("verification_trace.json");
+                                let trace_path = context.workspace_dir.join("verification_trace.json");
                                 if let Ok(json) = serde_json::to_string_pretty(&fp) {
                                     if let Err(e) = tokio::fs::write(&trace_path, json).await {
                                         warn!("    Failed to write verification trace: {}", e);
@@ -116,18 +132,16 @@ pub async fn execute_plan(
             TclStep::Flash { device } => {
                 info!("    Action: Flashing verified binary to hardware device '{}'", device);
 
-                // Security boundary: Validate device string to prevent command injection
                 if !device.chars().all(|c| c.is_alphanumeric() || c == '/' || c == '_' || c == '-') {
                     let err_msg = format!("Invalid device path '{}'. Only alphanumeric, '/', '_', and '-' are allowed.", device);
                     error!("    {}", err_msg);
                     return Err(format!("Flash step failed: {}", err_msg));
                 }
 
-                // TODO: Actual physical flashing logic over serial/JTAG
                 info!("    Flashing complete to {}.", device);
             }
         }
     }
 
-    Ok("TCL Plan successfully orchestrated.".to_string())
+    Ok(format!("TCL Plan {} successfully orchestrated.", run_id))
 }

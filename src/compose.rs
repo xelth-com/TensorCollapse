@@ -8,7 +8,7 @@ use tracing::{info, warn};
 use crate::storage;
 
 /// Merges multiple skill weight deltas using Linear Task Arithmetic (Weighted Sum).
-pub fn merge_skills(vault_dir: &Path, skill_names: &[String], weights: &[f32]) -> Result<(), String> {
+pub fn merge_skills(vault_dir: &Path, workspace_dir: &Path, skill_names: &[String], weights: &[f32]) -> Result<(), String> {
     info!("Starting latent composition (Task Arithmetic) for skills: {:?}", skill_names);
 
     if skill_names.len() != weights.len() {
@@ -82,7 +82,7 @@ pub fn merge_skills(vault_dir: &Path, skill_names: &[String], weights: &[f32]) -
         merged_tensors.insert(name.clone(), final_tensor);
     }
 
-    let output_path = vault_dir.join("composite_output.safetensors");
+    let output_path = workspace_dir.join("composite_output.safetensors");
     info!("Saving composite tensor to {:?}", output_path);
 
     if !merged_tensors.is_empty() {
@@ -104,8 +104,10 @@ mod tests {
     #[test]
     fn test_merge_skills_weighted_sum() {
         let tmp = std::env::temp_dir().join("tc_compose_math_test_v2");
+        let workspace = tmp.join("workspace");
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).unwrap();
+        fs::create_dir_all(&workspace).unwrap();
 
         let device = Device::Cpu;
 
@@ -121,10 +123,10 @@ mod tests {
         fs::create_dir_all(&skill_dir).unwrap();
         candle_core::safetensors::save(&delta_map, skill_dir.join("delta.safetensors")).unwrap();
 
-        merge_skills(&tmp, &["test_skill".to_string()], &[2.0]).expect("merge should succeed");
+        merge_skills(&tmp, &workspace, &["test_skill".to_string()], &[2.0]).expect("merge should succeed");
 
         let composite = candle_core::safetensors::load(
-            tmp.join("composite_output.safetensors"),
+            workspace.join("composite_output.safetensors"),
             &device,
         )
         .expect("composite should load");

@@ -6,9 +6,9 @@ use tokio::fs;
 use tracing::info;
 
 /// Simulates compilation of MLIR into a raw RISC-V binary.
-pub async fn compile_to_bin(vault_dir: &Path) -> Result<PathBuf, String> {
-    let input_mlir = vault_dir.join("behavioral_ir.mlir");
-    let output_bin = vault_dir.join("firmware.bin");
+pub async fn compile_to_bin(workspace_dir: &Path) -> Result<PathBuf, String> {
+    let input_mlir = workspace_dir.join("behavioral_ir.mlir");
+    let output_bin = workspace_dir.join("firmware.bin");
 
     if !input_mlir.exists() {
         return Err(format!("Cannot compile to binary: MLIR not found at {:?}", input_mlir));

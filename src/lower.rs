@@ -7,9 +7,9 @@ use tracing::{info, error};
 use std::path::{Path, PathBuf};
 
 /// Invokes the Python Hyperdecoder to translate the composite safetensors into MLIR.
-pub async fn generate_mlir(vault_dir: &Path) -> Result<PathBuf, String> {
-    let input_tensor = vault_dir.join("composite_output.safetensors");
-    let output_mlir = vault_dir.join("behavioral_ir.mlir");
+pub async fn generate_mlir(workspace_dir: &Path) -> Result<PathBuf, String> {
+    let input_tensor = workspace_dir.join("composite_output.safetensors");
+    let output_mlir = workspace_dir.join("behavioral_ir.mlir");
 
     if !input_tensor.exists() {
         return Err(format!("Cannot lower to MLIR: composite tensor not found at {:?}", input_tensor));
