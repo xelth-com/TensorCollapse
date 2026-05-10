@@ -8,6 +8,7 @@ use axum::{
     http::StatusCode,
     body::Bytes,
     extract::State,
+    Json,
 };
 use tokio::net::TcpListener;
 use tracing::{info, error};
@@ -53,7 +54,7 @@ async fn execute_tcl_handler(
 ) -> impl IntoResponse {
     let tcl_script = match String::from_utf8(body.to_vec()) {
         Ok(s) => s,
-        Err(_) => return (StatusCode::BAD_REQUEST, "Invalid UTF-8".to_string()),
+        Err(_) => return (StatusCode::BAD_REQUEST, "Invalid UTF-8".to_string()).into_response(),
     };
 
     info!("Received TCL plan for execution:\n{}", tcl_script);
@@ -62,12 +63,12 @@ async fn execute_tcl_handler(
         Ok(p) => p,
         Err(e) => {
             error!("TCL Parsing Error: {}", e);
-            return (StatusCode::BAD_REQUEST, format!("Parse error: {}", e));
+            return (StatusCode::BAD_REQUEST, format!("Parse error: {}", e)).into_response();
         }
     };
 
     match orchestrator::execute_plan(plan, &state.vault_dir, &state.http_client).await {
-        Ok(result) => (StatusCode::OK, result),
-        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e),
+        Ok(result) => (StatusCode::OK, Json(result)).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
     }
 }

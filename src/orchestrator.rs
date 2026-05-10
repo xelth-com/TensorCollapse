@@ -9,7 +9,16 @@ use crate::compose;
 use crate::fingerprint;
 use crate::lower;
 use std::path::{Path, PathBuf};
+use std::env;
 use uuid::Uuid;
+use serde::Serialize;
+
+#[derive(Serialize)]
+pub struct ExecutionResponse {
+    pub run_id: String,
+    pub status: String,
+    pub message: String,
+}
 
 pub struct ExecutionContext {
     pub retrieved_skills: Vec<String>,
@@ -20,14 +29,14 @@ pub async fn execute_plan(
     plan: TclPlan,
     vault_dir: &Path,
     http_client: &reqwest::Client,
-) -> Result<String, String> {
+) -> Result<ExecutionResponse, String> {
     let run_id = Uuid::new_v4().to_string();
 
     // Create an isolated workspace directory for this execution
     // e.g., if vault_dir is "tensor_cloud/skills", workspace is "tensor_cloud/runs/<uuid>"
     let workspace_dir = vault_dir.parent().unwrap_or(Path::new(".")).join("runs").join(&run_id);
 
-    if let Err(e) = std::fs::create_dir_all(&workspace_dir) {
+    if let Err(e) = tokio::fs::create_dir_all(&workspace_dir).await {
         let err = format!("Failed to create execution workspace {:?}: {}", workspace_dir, e);
         error!("{}", err);
         return Err(err);
@@ -143,5 +152,20 @@ pub async fn execute_plan(
         }
     }
 
-    Ok(format!("TCL Plan {} successfully orchestrated.", run_id))
+    // Workspace Garbage Collection
+    let keep_workspace = env::var("TC_KEEP_WORKSPACE").unwrap_or_else(|_| "0".to_string());
+    if keep_workspace == "1" || keep_workspace.to_lowercase() == "true" {
+        info!("TC_KEEP_WORKSPACE is set. Retaining artifacts at {:?}", workspace_dir);
+    } else {
+        info!("Cleaning up temporary workspace at {:?}", workspace_dir);
+        if let Err(e) = tokio::fs::remove_dir_all(&workspace_dir).await {
+            warn!("Failed to clean up workspace {:?}: {}", workspace_dir, e);
+        }
+    }
+
+    Ok(ExecutionResponse {
+        run_id: run_id.clone(),
+        status: "success".to_string(),
+        message: "TCL Plan successfully orchestrated.".to_string(),
+    })
 }

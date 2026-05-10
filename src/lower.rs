@@ -3,8 +3,10 @@
 //! composed latent tensors into executable Behavioral IR.
 
 use tokio::process::Command;
+use tokio::time::{timeout, Duration};
 use tracing::{info, error};
 use std::path::{Path, PathBuf};
+use std::env;
 
 /// Invokes the Python Hyperdecoder to translate the composite safetensors into MLIR.
 pub async fn generate_mlir(workspace_dir: &Path) -> Result<PathBuf, String> {
@@ -23,15 +25,28 @@ pub async fn generate_mlir(workspace_dir: &Path) -> Result<PathBuf, String> {
         return Err("Hyperdecoder script not found at scripts/hyperdecoder.py".to_string());
     }
 
-    let output = Command::new("python3")
-        .arg(script_path)
+    let python_bin = env::var("TC_PYTHON_BIN").unwrap_or_else(|_| "python3".to_string());
+
+    let mut cmd = Command::new(&python_bin);
+    cmd.arg(script_path)
         .arg("--input")
         .arg(&input_tensor)
         .arg("--output")
-        .arg(&output_mlir)
-        .output()
-        .await
-        .map_err(|e| format!("Failed to execute python3: {}", e))?;
+        .arg(&output_mlir);
+
+    // Apply a 60-second timeout to the hyperdecoder execution
+    let execution_result = timeout(Duration::from_secs(60), cmd.output()).await;
+
+    let output = match execution_result {
+        Ok(Ok(out)) => out,
+        Ok(Err(e)) => {
+            return Err(format!("Failed to execute '{}': {}", python_bin, e));
+        }
+        Err(_) => {
+            error!("Hyperdecoder execution timed out after 60 seconds");
+            return Err("Hyperdecoder execution timed out".to_string());
+        }
+    };
 
     if output.status.success() {
         let stdout = String::from_utf8_lossy(&output.stdout);
