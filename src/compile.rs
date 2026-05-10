@@ -2,11 +2,11 @@
 //! Simulates the LLVM backend that translates Behavioral IR into a safe .bin
 
 use std::path::{Path, PathBuf};
-use std::fs;
+use tokio::fs;
 use tracing::info;
 
 /// Simulates compilation of MLIR into a raw RISC-V binary.
-pub fn compile_to_bin(vault_dir: &Path) -> Result<PathBuf, String> {
+pub async fn compile_to_bin(vault_dir: &Path) -> Result<PathBuf, String> {
     let input_mlir = vault_dir.join("behavioral_ir.mlir");
     let output_bin = vault_dir.join("firmware.bin");
 
@@ -19,7 +19,7 @@ pub fn compile_to_bin(vault_dir: &Path) -> Result<PathBuf, String> {
     // Mock the compilation step by writing a dummy RISC-V NOP (0x00000013)
     let dummy_opcode: [u8; 4] =[0x13, 0x00, 0x00, 0x00];
 
-    fs::write(&output_bin, dummy_opcode).map_err(|e| format!("Failed to write binary: {}", e))?;
+    fs::write(&output_bin, dummy_opcode).await.map_err(|e| format!("Failed to write binary: {}", e))?;
 
     info!("Successfully compiled MLIR to {:?}", output_bin);
     Ok(output_bin)

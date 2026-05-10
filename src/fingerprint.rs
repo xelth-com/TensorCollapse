@@ -8,7 +8,9 @@ use std::path::Path;
 use std::env;
 use serde_json::json;
 
-#[derive(Debug)]
+use serde::{Serialize, Deserialize};
+
+#[derive(Debug, Serialize, Deserialize)]
 pub struct Fingerprint {
     pub trace: String,
     pub embedding: Vec<f32>,

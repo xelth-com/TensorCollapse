@@ -10,10 +10,25 @@ mod compose;
 mod lower;
 mod compile;
 
+use tokio::process::Command;
+
+/// Checks for required external dependencies to assist in debugging deployment.
+async fn check_environment() {
+    if Command::new("qemu-system-riscv32").arg("--version").output().await.is_err() {
+        tracing::warn!("qemu-system-riscv32 not found on PATH. The 'Verify' step will fail.");
+    }
+
+    if Command::new("python3").arg("--version").output().await.is_err() {
+        tracing::warn!("python3 not found on PATH. The 'Lower' step will fail.");
+    }
+}
+
 #[tokio::main]
 async fn main() {
     tracing_subscriber::fmt::init();
     tracing::info!("Starting TensorCollapse Orchestrator...");
+
+    check_environment().await;
 
     let vault_dir = storage::get_vault_dir();
     if let Err(e) = storage::init_vault(&vault_dir) {
