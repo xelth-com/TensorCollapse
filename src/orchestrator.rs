@@ -23,7 +23,7 @@ pub struct ExecutionResponse {
     pub message: String,
 }
 
-#[derive(Serialize)]
+#[derive(Serialize, Debug)]
 pub struct IngestResponse {
     pub skill_name: String,
     pub status: String,
@@ -42,6 +42,14 @@ pub async fn ingest_skill(
     http_client: &reqwest::Client,
 ) -> Result<IngestResponse, String> {
     storage::validate_skill_name(&req.name)?;
+
+    let bin_path = Path::new(&req.bin_path);
+    if env::var("TC_MOCK_FINGERPRINT").unwrap_or_default() != "1" {
+        let meta = std::fs::metadata(bin_path).map_err(|e| format!("Cannot access bin_path: {}", e))?;
+        if meta.len() == 0 {
+            return Err("Provided binary file is empty".to_string());
+        }
+    }
 
     info!("Ingesting skill '{}' from binary {:?}", req.name, req.bin_path);
 
@@ -64,18 +72,31 @@ pub async fn ingest_skill(
 
     storage::save_manifest(vault_dir, &req.name, &manifest)?;
 
-    // 3. Create a zero-initialized dummy delta tensor
-    // This allows the compose step to mathematically function until a real hyperencoder is built.
+    // 3. Create zero-initialized dummy delta tensors matched to base model's shape
     let device = Device::Cpu;
-    let dummy_tensor = Tensor::zeros((2, 2), candle_core::DType::F32, &device)
-        .map_err(|e| format!("Tensor creation failed: {}", e))?;
-
     let mut tensors = HashMap::new();
-    tensors.insert("layer.weight".to_string(), dummy_tensor);
+    let base_model_path = vault_dir.join("base_model.safetensors");
+
+    if base_model_path.exists() {
+        if let Ok(base_tensors) = candle_core::safetensors::load(&base_model_path, &device) {
+            info!("Inferring delta shapes from base model...");
+            for (k, v) in base_tensors.iter() {
+                if let Ok(zeros) = Tensor::zeros(v.shape(), v.dtype(), &device) {
+                    tensors.insert(k.clone(), zeros);
+                }
+            }
+        }
+    }
+
+    if tensors.is_empty() {
+        warn!("Base model not found or invalid. Falling back to default (2, 2) dummy tensor.");
+        let dummy = Tensor::zeros((2, 2), candle_core::DType::F32, &device).unwrap();
+        tensors.insert("layer.weight".to_string(), dummy);
+    }
 
     let delta_path = storage::get_weights_path(vault_dir, &req.name)?;
     candle_core::safetensors::save(&tensors, &delta_path)
-        .map_err(|e| format!("Failed to save dummy safetensors: {}", e))?;
+        .map_err(|e| format!("Failed to save delta safetensors: {}", e))?;
 
     info!("Skill '{}' successfully ingested and embedded.", req.name);
 
@@ -229,4 +250,41 @@ pub async fn execute_plan(
         status: "success".to_string(),
         message: "TCL Plan successfully orchestrated.".to_string(),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use crate::server::IngestRequest;
+
+    #[tokio::test]
+    async fn test_ingest_skill_mocked() {
+        let tmp = std::env::temp_dir().join("tc_ingest_test");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+
+        // Ensure we bypass QEMU
+        unsafe { std::env::set_var("TC_MOCK_FINGERPRINT", "1"); }
+
+        let req = IngestRequest {
+            name: "test_ingest".to_string(),
+            bin_path: "dummy.bin".to_string(),
+            target_isa: "rv32imc".to_string(),
+            peripheral_deps: vec!["gpio".to_string()],
+        };
+
+        let client = reqwest::Client::new();
+        let res = ingest_skill(req, &tmp, &client).await;
+
+        assert!(res.is_ok(), "Ingest failed: {:?}", res);
+
+        let manifest_path = tmp.join("test_ingest").join("manifest.toml");
+        assert!(manifest_path.exists(), "Manifest should be saved");
+
+        let delta_path = tmp.join("test_ingest").join("delta.safetensors");
+        assert!(delta_path.exists(), "Delta safetensors should be saved");
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
 }

@@ -5,13 +5,13 @@ use axum::{
     routing::post,
     Router,
     response::IntoResponse,
-    http::StatusCode,
+    http::{StatusCode, HeaderMap},
     body::Bytes,
     extract::State,
     Json,
 };
 use tokio::net::TcpListener;
-use tracing::{info, error};
+use tracing::{info, error, warn};
 use std::env;
 use std::path::PathBuf;
 use serde::Deserialize;
@@ -23,6 +23,7 @@ use crate::orchestrator;
 pub struct AppState {
     pub vault_dir: PathBuf,
     pub http_client: reqwest::Client,
+    pub admin_token: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -34,9 +35,17 @@ pub struct IngestRequest {
 }
 
 pub async fn start_server(vault_dir: PathBuf, http_client: reqwest::Client) {
+    let admin_token = env::var("TC_ADMIN_TOKEN").ok().filter(|s| !s.is_empty());
+    if admin_token.is_none() {
+        warn!("TC_ADMIN_TOKEN is not set. The API is completely UNPROTECTED.");
+    } else {
+        info!("TC_ADMIN_TOKEN is set. API endpoints are secured.");
+    }
+
     let state = AppState {
         vault_dir,
         http_client,
+        admin_token,
     };
 
     let app = Router::new()
@@ -58,10 +67,29 @@ pub async fn start_server(vault_dir: PathBuf, http_client: reqwest::Client) {
     }
 }
 
+fn check_auth(headers: &HeaderMap, token: &Option<String>) -> Result<(), (StatusCode, String)> {
+    if let Some(expected_token) = token {
+        let auth_header = headers.get("Authorization")
+            .and_then(|h| h.to_str().ok())
+            .unwrap_or("");
+
+        let expected_bearer = format!("Bearer {}", expected_token);
+        if auth_header != expected_bearer {
+            return Err((StatusCode::UNAUTHORIZED, "Invalid or missing token".to_string()));
+        }
+    }
+    Ok(())
+}
+
 async fn execute_tcl_handler(
     State(state): State<AppState>,
+    headers: HeaderMap,
     body: Bytes,
 ) -> impl IntoResponse {
+    if let Err(err) = check_auth(&headers, &state.admin_token) {
+        return err.into_response();
+    }
+
     let tcl_script = match String::from_utf8(body.to_vec()) {
         Ok(s) => s,
         Err(_) => return (StatusCode::BAD_REQUEST, "Invalid UTF-8".to_string()).into_response(),
@@ -85,8 +113,13 @@ async fn execute_tcl_handler(
 
 async fn ingest_skill_handler(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(payload): Json<IngestRequest>,
 ) -> impl IntoResponse {
+    if let Err(err) = check_auth(&headers, &state.admin_token) {
+        return err.into_response();
+    }
+
     info!("Received ingestion request for skill '{}'", payload.name);
 
     match orchestrator::ingest_skill(payload, &state.vault_dir, &state.http_client).await {

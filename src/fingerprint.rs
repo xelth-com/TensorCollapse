@@ -17,6 +17,14 @@ pub struct Fingerprint {
 }
 
 pub async fn generate_fingerprint(bin_path: &str, client: &reqwest::Client) -> Result<Fingerprint, String> {
+    if env::var("TC_MOCK_FINGERPRINT").unwrap_or_default() == "1" {
+        info!("TC_MOCK_FINGERPRINT=1 detected. Returning mock fingerprint without running QEMU.");
+        return Ok(Fingerprint {
+            trace: "MOCK_TRACE_DATA".to_string(),
+            embedding: vec![0.1; 768],
+        });
+    }
+
     if !Path::new(bin_path).exists() {
         return Err(format!("Binary not found at path: {}", bin_path));
     }
