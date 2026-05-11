@@ -111,16 +111,35 @@ pub fn merge_skills(vault_dir: &Path, workspace_dir: &Path, skill_names: &[Strin
         let mut accumulated_vec = vec![0.0f32; num_elements];
 
         if is_ties && !delta_vectors.is_empty() {
-            // TIES-Merging: Sign Consensus
+            // TIES-Merging Step 1: Density Trim (Top 20% magnitude)
+            let trim_ratio = 0.2_f32;
+            let keep_count = ((num_elements as f32) * trim_ratio).max(1.0) as usize;
+
+            if keep_count < num_elements {
+                for delta_vec in delta_vectors.iter_mut() {
+                    let mut mags: Vec<f32> = delta_vec.iter().map(|x| x.abs()).collect();
+                    // Sort descending
+                    mags.sort_by(|a, b| b.partial_cmp(a).unwrap_or(std::cmp::Ordering::Equal));
+                    let threshold = mags[keep_count - 1];
+
+                    for val in delta_vec.iter_mut() {
+                        if val.abs() < threshold {
+                            *val = 0.0;
+                        }
+                    }
+                }
+            }
+
+            // TIES-Merging Step 2 & 3: Sign Consensus & Disjoint Merge
             for j in 0..num_elements {
-                // 1. Elect consensus sign by summing raw deltas
+                // Elect consensus sign by summing pruned deltas
                 let mut sign_sum = 0.0f32;
                 for delta_vec in &delta_vectors {
                     sign_sum += delta_vec[j];
                 }
                 let consensus_sign = if sign_sum >= 0.0 { 1.0f32 } else { -1.0f32 };
 
-                // 2. Disjoint merge (Mask out deltas that disagree with consensus sign)
+                // Disjoint merge: Mask out deltas that disagree with consensus sign
                 let mut merged_val = 0.0f32;
                 for (d_idx, delta_vec) in delta_vectors.iter().enumerate() {
                     let val = delta_vec[j];
@@ -173,6 +192,46 @@ pub fn merge_skills(vault_dir: &Path, workspace_dir: &Path, skill_names: &[Strin
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn test_merge_skills_weighted_sum() {
+        let tmp = std::env::temp_dir().join("tc_compose_linear_test");
+        let workspace = tmp.join("workspace");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        fs::create_dir_all(&workspace).unwrap();
+
+        let device = Device::Cpu;
+
+        let base = Tensor::from_vec(vec![1.0f32, 1.0, 1.0, 1.0], (2, 2), &device).unwrap();
+        let mut base_map = HashMap::new();
+        base_map.insert("layer.weight".to_string(), base);
+        candle_core::safetensors::save(&base_map, tmp.join("base_model.safetensors")).unwrap();
+
+        let delta = Tensor::from_vec(vec![0.5f32, 0.5, 0.5, 0.5], (2, 2), &device).unwrap();
+        let mut delta_map = HashMap::new();
+        delta_map.insert("layer.weight".to_string(), delta);
+        let skill_dir = tmp.join("test_skill");
+        fs::create_dir_all(&skill_dir).unwrap();
+        candle_core::safetensors::save(&delta_map, skill_dir.join("delta.safetensors")).unwrap();
+
+        merge_skills(&tmp, &workspace, &["test_skill".to_string()], &[2.0], "linear").expect("merge should succeed");
+
+        let composite = candle_core::safetensors::load(
+            workspace.join("composite_output.safetensors"),
+            &device,
+        )
+        .expect("composite should load");
+
+        let result = composite.get("layer.weight").expect("layer.weight present");
+        let values: Vec<f32> = result.flatten_all().unwrap().to_vec1().unwrap();
+
+        for v in &values {
+            assert!((v - 2.0).abs() < 1e-6, "expected 2.0, got {}", v);
+        }
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
 
     #[test]
     fn test_merge_skills_ties_consensus() {

@@ -135,7 +135,7 @@ pub struct TelemetryResponse {
 
 /// Records a hardware telemetry report for Fleet Learning.
 pub async fn record_telemetry(
-    report: TelemetryReport,
+    mut report: TelemetryReport,
     vault_dir: &Path,
 ) -> Result<TelemetryResponse, String> {
     let telemetry_dir = vault_dir.parent().unwrap_or(Path::new(".")).join("telemetry");
@@ -148,6 +148,18 @@ pub async fn record_telemetry(
     // Security: ensure run_id is safe for filenames
     if !report.run_id.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
         return Err("Invalid run_id format".to_string());
+    }
+
+    // Security: Bound the trace log size to 64KB to prevent disk exhaustion.
+    // Find the largest char boundary <= max so multi-byte UTF-8 doesn't panic truncate().
+    let max_trace_len = 65536;
+    if report.trace_log.len() > max_trace_len {
+        let mut boundary = max_trace_len;
+        while boundary > 0 && !report.trace_log.is_char_boundary(boundary) {
+            boundary -= 1;
+        }
+        report.trace_log.truncate(boundary);
+        report.trace_log.push_str("\n...[TRUNCATED]");
     }
 
     let report_path = telemetry_dir.join(format!("{}_{}.json", report.run_id, Uuid::new_v4()));
