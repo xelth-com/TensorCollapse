@@ -2,10 +2,10 @@
 //! Simulates the LLVM backend that translates Behavioral IR into a safe .bin
 
 use std::path::{Path, PathBuf};
-use tokio::fs;
-use tracing::info;
+use tokio::process::Command;
+use tracing::{info, error};
 
-/// Simulates compilation of MLIR into a raw RISC-V binary.
+/// Simulates compilation of MLIR into a raw RISC-V binary by shelling out to our mock LLVM script.
 pub async fn compile_to_bin(workspace_dir: &Path) -> Result<PathBuf, String> {
     let input_mlir = workspace_dir.join("behavioral_ir.mlir");
     let output_bin = workspace_dir.join("firmware.bin");
@@ -16,11 +16,31 @@ pub async fn compile_to_bin(workspace_dir: &Path) -> Result<PathBuf, String> {
 
     info!("Compiling MLIR to binary: {:?}", input_mlir);
 
-    // Mock the compilation step by writing a dummy RISC-V NOP (0x00000013)
-    let dummy_opcode: [u8; 4] =[0x13, 0x00, 0x00, 0x00];
+    let script_path = Path::new("scripts/mock_llvm.py");
+    if !script_path.exists() {
+        return Err("LLVM mock script not found at scripts/mock_llvm.py".to_string());
+    }
 
-    fs::write(&output_bin, dummy_opcode).await.map_err(|e| format!("Failed to write binary: {}", e))?;
+    let python_bin = crate::lower::get_python_bin();
 
-    info!("Successfully compiled MLIR to {:?}", output_bin);
-    Ok(output_bin)
+    let output = Command::new(&python_bin)
+        .arg(script_path)
+        .arg("--input")
+        .arg(&input_mlir)
+        .arg("--output")
+        .arg(&output_bin)
+        .output()
+        .await
+        .map_err(|e| format!("Failed to execute python3: {}", e))?;
+
+    if output.status.success() {
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        info!("LLVM Mock output:\n{}", stdout.trim());
+        info!("Successfully compiled MLIR to {:?}", output_bin);
+        Ok(output_bin)
+    } else {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        error!("LLVM Mock failed:\n{}", stderr.trim());
+        Err(format!("Compilation exited with status {}", output.status))
+    }
 }

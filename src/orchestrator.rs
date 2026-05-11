@@ -175,6 +175,30 @@ pub async fn record_telemetry(
     })
 }
 
+/// Retrieves all accumulated telemetry reports for Fleet Learning.
+pub async fn get_telemetry(vault_dir: &Path) -> Result<Vec<TelemetryReport>, String> {
+    let telemetry_dir = vault_dir.parent().unwrap_or(Path::new(".")).join("telemetry");
+    let mut reports = Vec::new();
+
+    if !telemetry_dir.exists() {
+        return Ok(reports);
+    }
+
+    let mut entries = tokio::fs::read_dir(&telemetry_dir).await.map_err(|e| e.to_string())?;
+
+    while let Ok(Some(entry)) = entries.next_entry().await {
+        if entry.path().extension().and_then(|e| e.to_str()) == Some("json") {
+            if let Ok(content) = tokio::fs::read_to_string(entry.path()).await {
+                if let Ok(report) = serde_json::from_str::<TelemetryReport>(&content) {
+                    reports.push(report);
+                }
+            }
+        }
+    }
+
+    Ok(reports)
+}
+
 pub async fn execute_plan(
     plan: TclPlan,
     vault_dir: &Path,

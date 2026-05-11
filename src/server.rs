@@ -59,7 +59,7 @@ pub async fn start_server(vault_dir: PathBuf, http_client: reqwest::Client) {
     let app = Router::new()
         .route("/execute", post(execute_tcl_handler))
         .route("/ingest", post(ingest_skill_handler))
-        .route("/telemetry", post(telemetry_handler))
+        .route("/telemetry", post(telemetry_handler).get(get_telemetry_handler))
         .with_state(state);
 
     let bind_addr = env::var("TC_BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".to_string());
@@ -156,6 +156,22 @@ async fn telemetry_handler(
     info!("Received telemetry report for run_id '{}' from device '{}'", payload.run_id, payload.device_id);
 
     match orchestrator::record_telemetry(payload, &state.vault_dir).await {
+        Ok(result) => (StatusCode::OK, Json(result)).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    }
+}
+
+async fn get_telemetry_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if let Err(err) = check_auth(&headers, &state.admin_token) {
+        return err.into_response();
+    }
+
+    info!("Received request to retrieve fleet telemetry.");
+
+    match orchestrator::get_telemetry(&state.vault_dir).await {
         Ok(result) => (StatusCode::OK, Json(result)).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
     }
