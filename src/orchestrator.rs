@@ -4,14 +4,17 @@
 
 use tracing::{info, error, warn};
 use crate::tcl::{TclPlan, TclStep};
-use crate::storage;
+use crate::storage::{self, SkillManifest};
 use crate::compose;
 use crate::fingerprint;
 use crate::lower;
+use crate::server::IngestRequest;
 use std::path::{Path, PathBuf};
+use std::collections::HashMap;
 use std::env;
 use uuid::Uuid;
 use serde::Serialize;
+use candle_core::{Tensor, Device};
 
 #[derive(Serialize)]
 pub struct ExecutionResponse {
@@ -20,9 +23,67 @@ pub struct ExecutionResponse {
     pub message: String,
 }
 
+#[derive(Serialize)]
+pub struct IngestResponse {
+    pub skill_name: String,
+    pub status: String,
+    pub message: String,
+}
+
 pub struct ExecutionContext {
     pub retrieved_skills: Vec<String>,
     pub workspace_dir: PathBuf,
+}
+
+/// Ingests a compiled binary into the Tensor Vault by generating a behavioral fingerprint.
+pub async fn ingest_skill(
+    req: IngestRequest,
+    vault_dir: &Path,
+    http_client: &reqwest::Client,
+) -> Result<IngestResponse, String> {
+    storage::validate_skill_name(&req.name)?;
+
+    info!("Ingesting skill '{}' from binary {:?}", req.name, req.bin_path);
+
+    // 1. Run QEMU to generate trace & semantic embedding
+    let fp = match fingerprint::generate_fingerprint(&req.bin_path, http_client).await {
+        Ok(f) => f,
+        Err(e) => {
+            error!("Fingerprint generation failed: {}", e);
+            return Err(format!("Fingerprint generation failed: {}", e));
+        }
+    };
+
+    // 2. Create and save Manifest
+    let manifest = SkillManifest {
+        name: req.name.clone(),
+        target_isa: req.target_isa,
+        peripheral_deps: req.peripheral_deps,
+        embedding: Some(fp.embedding),
+    };
+
+    storage::save_manifest(vault_dir, &req.name, &manifest)?;
+
+    // 3. Create a zero-initialized dummy delta tensor
+    // This allows the compose step to mathematically function until a real hyperencoder is built.
+    let device = Device::Cpu;
+    let dummy_tensor = Tensor::zeros((2, 2), candle_core::DType::F32, &device)
+        .map_err(|e| format!("Tensor creation failed: {}", e))?;
+
+    let mut tensors = HashMap::new();
+    tensors.insert("layer.weight".to_string(), dummy_tensor);
+
+    let delta_path = storage::get_weights_path(vault_dir, &req.name)?;
+    candle_core::safetensors::save(&tensors, &delta_path)
+        .map_err(|e| format!("Failed to save dummy safetensors: {}", e))?;
+
+    info!("Skill '{}' successfully ingested and embedded.", req.name);
+
+    Ok(IngestResponse {
+        skill_name: req.name,
+        status: "success".to_string(),
+        message: "Skill ingested, fingerprinted, and stored successfully.".to_string(),
+    })
 }
 
 pub async fn execute_plan(

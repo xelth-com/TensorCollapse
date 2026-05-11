@@ -14,6 +14,7 @@ use tokio::net::TcpListener;
 use tracing::{info, error};
 use std::env;
 use std::path::PathBuf;
+use serde::Deserialize;
 
 use crate::tcl;
 use crate::orchestrator;
@@ -24,6 +25,14 @@ pub struct AppState {
     pub http_client: reqwest::Client,
 }
 
+#[derive(Deserialize)]
+pub struct IngestRequest {
+    pub name: String,
+    pub bin_path: String,
+    pub target_isa: String,
+    pub peripheral_deps: Vec<String>,
+}
+
 pub async fn start_server(vault_dir: PathBuf, http_client: reqwest::Client) {
     let state = AppState {
         vault_dir,
@@ -32,6 +41,7 @@ pub async fn start_server(vault_dir: PathBuf, http_client: reqwest::Client) {
 
     let app = Router::new()
         .route("/execute", post(execute_tcl_handler))
+        .route("/ingest", post(ingest_skill_handler))
         .with_state(state);
 
     let bind_addr = env::var("TC_BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".to_string());
@@ -68,6 +78,18 @@ async fn execute_tcl_handler(
     };
 
     match orchestrator::execute_plan(plan, &state.vault_dir, &state.http_client).await {
+        Ok(result) => (StatusCode::OK, Json(result)).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    }
+}
+
+async fn ingest_skill_handler(
+    State(state): State<AppState>,
+    Json(payload): Json<IngestRequest>,
+) -> impl IntoResponse {
+    info!("Received ingestion request for skill '{}'", payload.name);
+
+    match orchestrator::ingest_skill(payload, &state.vault_dir, &state.http_client).await {
         Ok(result) => (StatusCode::OK, Json(result)).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
     }
