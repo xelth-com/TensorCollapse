@@ -11,9 +11,9 @@ use crate::storage;
 pub fn merge_skills(vault_dir: &Path, workspace_dir: &Path, skill_names: &[String], weights: &[f32], method: &str) -> Result<(), String> {
     info!("Starting latent composition (Method: '{}') for skills: {:?}", method, skill_names);
 
-    if method.to_lowercase() == "ties" {
-        info!("TIES-Merging requested. Sign-consensus masking will be applied if enabled.");
-        // TODO: Implement actual density trim and sign consensus logic.
+    let is_ties = method.to_lowercase() == "ties";
+    if is_ties {
+        info!("TIES-Merging requested. Sign-consensus masking will be applied.");
     }
 
     if skill_names.len() != weights.len() {
@@ -59,7 +59,7 @@ pub fn merge_skills(vault_dir: &Path, workspace_dir: &Path, skill_names: &[Strin
         return Ok(());
     }
 
-    info!("Executing Tensor Math: Base + sum(Weight * Delta)");
+    info!("Executing Tensor Math");
     let mut merged_tensors: HashMap<String, Tensor> = HashMap::new();
 
     // 1. Gather all unique keys across base and all deltas
@@ -87,25 +87,64 @@ pub fn merge_skills(vault_dir: &Path, workspace_dir: &Path, skill_names: &[Strin
         if shape_and_type.is_none() {
             continue;
         }
-        let (shape, dtype) = shape_and_type.unwrap();
+        let (shape, _dtype) = shape_and_type.unwrap();
 
-        let mut accumulated_delta = Tensor::zeros(shape.clone(), dtype, &device).map_err(|e| e.to_string())?;
+        // Extract raw f32 vectors to perform operations (Fallback for limited Candle masking support)
+        let num_elements = shape.elem_count();
+        let mut delta_vectors: Vec<Vec<f32>> = Vec::new();
+        let mut active_weights: Vec<f32> = Vec::new();
 
         for (idx, delta_map) in loaded_deltas.iter().enumerate() {
             if let Some(delta_tensor) = delta_map.get(&name) {
                 if shape != *delta_tensor.shape() {
-                    warn!("Shape mismatch for tensor '{}' in delta {}. Skipping this delta.", name, idx);
+                    warn!("Shape mismatch for tensor '{}' in delta {}. Skipping.", name, idx);
                     continue;
                 }
 
-                let weight = weights[idx];
-                let weight_tensor = Tensor::new(weight as f32, &device).map_err(|e| e.to_string())?;
-                let scaled_delta = delta_tensor.broadcast_mul(&weight_tensor).map_err(|e| e.to_string())?;
-                accumulated_delta = accumulated_delta.add(&scaled_delta).map_err(|e| e.to_string())?;
-            } else {
-                warn!("Tensor '{}' missing in delta {}.", name, idx);
+                let flat_vals = delta_tensor.flatten_all().map_err(|e| e.to_string())?
+                    .to_vec1::<f32>().map_err(|e| e.to_string())?;
+                delta_vectors.push(flat_vals);
+                active_weights.push(weights[idx]);
             }
         }
+
+        let mut accumulated_vec = vec![0.0f32; num_elements];
+
+        if is_ties && !delta_vectors.is_empty() {
+            // TIES-Merging: Sign Consensus
+            for j in 0..num_elements {
+                // 1. Elect consensus sign by summing raw deltas
+                let mut sign_sum = 0.0f32;
+                for delta_vec in &delta_vectors {
+                    sign_sum += delta_vec[j];
+                }
+                let consensus_sign = if sign_sum >= 0.0 { 1.0f32 } else { -1.0f32 };
+
+                // 2. Disjoint merge (Mask out deltas that disagree with consensus sign)
+                let mut merged_val = 0.0f32;
+                for (d_idx, delta_vec) in delta_vectors.iter().enumerate() {
+                    let val = delta_vec[j];
+                    let val_sign = if val >= 0.0 { 1.0f32 } else { -1.0f32 };
+
+                    if val_sign == consensus_sign || val == 0.0 {
+                        merged_val += val * active_weights[d_idx];
+                    }
+                }
+                accumulated_vec[j] = merged_val;
+            }
+        } else {
+            // Linear Task Arithmetic (Weighted Sum)
+            for j in 0..num_elements {
+                let mut merged_val = 0.0f32;
+                for (d_idx, delta_vec) in delta_vectors.iter().enumerate() {
+                    merged_val += delta_vec[j] * active_weights[d_idx];
+                }
+                accumulated_vec[j] = merged_val;
+            }
+        }
+
+        let accumulated_delta = Tensor::from_vec(accumulated_vec, shape.clone(), &device)
+            .map_err(|e| e.to_string())?;
 
         let final_tensor = if let Some(base_tensor) = base_opt {
             base_tensor.add(&accumulated_delta).map_err(|e| e.to_string())?
@@ -136,8 +175,8 @@ mod tests {
     use std::fs;
 
     #[test]
-    fn test_merge_skills_weighted_sum() {
-        let tmp = std::env::temp_dir().join("tc_compose_math_test_v2");
+    fn test_merge_skills_ties_consensus() {
+        let tmp = std::env::temp_dir().join("tc_compose_ties_test");
         let workspace = tmp.join("workspace");
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(&tmp).unwrap();
@@ -150,26 +189,37 @@ mod tests {
         base_map.insert("layer.weight".to_string(), base);
         candle_core::safetensors::save(&base_map, tmp.join("base_model.safetensors")).unwrap();
 
-        let delta = Tensor::from_vec(vec![0.5f32, 0.5, 0.5, 0.5], (2, 2), &device).unwrap();
-        let mut delta_map = HashMap::new();
-        delta_map.insert("layer.weight".to_string(), delta);
-        let skill_dir = tmp.join("test_skill");
-        fs::create_dir_all(&skill_dir).unwrap();
-        candle_core::safetensors::save(&delta_map, skill_dir.join("delta.safetensors")).unwrap();
+        // Delta 1 pushes positive
+        let delta1 = Tensor::from_vec(vec![0.5f32, 0.5, 0.5, 0.5], (2, 2), &device).unwrap();
+        let mut delta1_map = HashMap::new();
+        delta1_map.insert("layer.weight".to_string(), delta1);
+        let skill1_dir = tmp.join("skill1");
+        fs::create_dir_all(&skill1_dir).unwrap();
+        candle_core::safetensors::save(&delta1_map, skill1_dir.join("delta.safetensors")).unwrap();
 
-        merge_skills(&tmp, &workspace, &["test_skill".to_string()], &[2.0], "linear").expect("merge should succeed");
+        // Delta 2 pushes strongly negative (should win consensus and mask out Delta 1)
+        let delta2 = Tensor::from_vec(vec![-2.0f32, -2.0, -2.0, -2.0], (2, 2), &device).unwrap();
+        let mut delta2_map = HashMap::new();
+        delta2_map.insert("layer.weight".to_string(), delta2);
+        let skill2_dir = tmp.join("skill2");
+        fs::create_dir_all(&skill2_dir).unwrap();
+        candle_core::safetensors::save(&delta2_map, skill2_dir.join("delta.safetensors")).unwrap();
+
+        merge_skills(&tmp, &workspace, &["skill1".to_string(), "skill2".to_string()], &[1.0, 1.0], "ties").expect("merge should succeed");
 
         let composite = candle_core::safetensors::load(
             workspace.join("composite_output.safetensors"),
             &device,
-        )
-        .expect("composite should load");
+        ).unwrap();
 
-        let result = composite.get("layer.weight").expect("layer.weight present");
+        let result = composite.get("layer.weight").unwrap();
         let values: Vec<f32> = result.flatten_all().unwrap().to_vec1().unwrap();
 
+        // Consensus sign is negative (-2.0 + 0.5 = -1.5 < 0).
+        // Delta 1 (positive) is masked out.
+        // Base (1.0) + Delta2 (-2.0) = -1.0.
         for v in &values {
-            assert!((v - 2.0).abs() < 1e-6, "expected 2.0, got {}", v);
+            assert!((v - (-1.0)).abs() < 1e-6, "expected -1.0 due to TIES masking, got {}", v);
         }
 
         let _ = fs::remove_dir_all(&tmp);

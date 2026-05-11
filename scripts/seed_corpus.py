@@ -34,45 +34,44 @@ def main():
     if ADMIN_TOKEN:
         headers["Authorization"] = f"Bearer {ADMIN_TOKEN}"
 
-    # We need a dummy binary that passes the 16-byte sanity check
-    dummy_bin_content = b'\x13\x00\x00\x00' * 8 # 32 bytes of RISC-V NOPs
+    success_count = 0
+    for skill in SKILLS:
+        # We need a dummy binary that passes the 16-byte sanity check AND is unique per skill
+        # so the mock fingerprint generator produces distinct embeddings for semantic search.
+        dummy_bin_content = b'\x13\x00\x00\x00' * 8 + skill["name"].encode('utf-8')
 
-    with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as tmp_bin:
-        tmp_bin.write(dummy_bin_content)
-        tmp_bin_path = tmp_bin.name
+        with tempfile.NamedTemporaryFile(delete=False, suffix=".bin") as tmp_bin:
+            tmp_bin.write(dummy_bin_content)
+            tmp_bin_path = tmp_bin.name
 
-    try:
-        success_count = 0
-        for skill in SKILLS:
-            payload = {
-                "name": skill["name"],
-                "bin_path": tmp_bin_path,
-                "target_isa": skill["isa"],
-                "peripheral_deps": skill["deps"]
-            }
+        payload = {
+            "name": skill["name"],
+            "bin_path": tmp_bin_path,
+            "target_isa": skill["isa"],
+            "peripheral_deps": skill["deps"]
+        }
 
-            req = urllib.request.Request(
-                API_URL,
-                data=json.dumps(payload).encode('utf-8'),
-                headers=headers,
-                method='POST'
-            )
+        req = urllib.request.Request(
+            API_URL,
+            data=json.dumps(payload).encode('utf-8'),
+            headers=headers,
+            method='POST'
+        )
 
-            try:
-                with urllib.request.urlopen(req) as response:
-                    res_body = json.loads(response.read().decode('utf-8'))
-                    print(f"[+] Ingested '{skill['name']}': {res_body.get('status')}")
-                    success_count += 1
-            except urllib.error.HTTPError as e:
-                err_msg = e.read().decode('utf-8')
-                print(f"[-] Failed to ingest '{skill['name']}': HTTP {e.code} - {err_msg}")
-            except Exception as e:
-                print(f"[-] Request failed for '{skill['name']}': {e}")
+        try:
+            with urllib.request.urlopen(req) as response:
+                res_body = json.loads(response.read().decode('utf-8'))
+                print(f"[+] Ingested '{skill['name']}': {res_body.get('status')}")
+                success_count += 1
+        except urllib.error.HTTPError as e:
+            err_msg = e.read().decode('utf-8')
+            print(f"[-] Failed to ingest '{skill['name']}': HTTP {e.code} - {err_msg}")
+        except Exception as e:
+            print(f"[-] Request failed for '{skill['name']}': {e}")
+        finally:
+            os.unlink(tmp_bin_path)
 
-        print(f"\n[*] Seeded {success_count}/{len(SKILLS)} skills successfully.")
-
-    finally:
-        os.unlink(tmp_bin_path)
+    print(f"\n[*] Seeded {success_count}/{len(SKILLS)} skills successfully.")
 
 if __name__ == "__main__":
     main()

@@ -19,9 +19,12 @@ pub struct Fingerprint {
 pub async fn generate_fingerprint(bin_path: &str, client: &reqwest::Client) -> Result<Fingerprint, String> {
     if env::var("TC_MOCK_FINGERPRINT").unwrap_or_default() == "1" {
         info!("TC_MOCK_FINGERPRINT=1 detected. Returning mock fingerprint without running QEMU.");
+        // Make the trace unique based on the bin_path so embed_text yields diverse vectors
+        let mock_trace = format!("MOCK_TRACE_DATA: {}", bin_path);
+        let embedding = embed_text(&mock_trace, client).await?;
         return Ok(Fingerprint {
-            trace: "MOCK_TRACE_DATA".to_string(),
-            embedding: vec![0.1; 768],
+            trace: mock_trace,
+            embedding,
         });
     }
 
@@ -72,9 +75,20 @@ pub async fn embed_text(text: &str, client: &reqwest::Client) -> Result<Vec<f32>
     let api_key = match env::var("JINA_API_KEY") {
         Ok(key) => key,
         Err(_) => {
-            warn!("JINA_API_KEY not set. Returning a dummy embedding vector for local dev.");
-            // Return 0.1 instead of 0.0 to prevent division by zero in cosine similarity
-            return Ok(vec![0.1; 768]);
+            warn!("JINA_API_KEY not set. Returning a deterministic dummy embedding vector for local dev.");
+            // Generate a deterministic pseudo-random vector based on the text to enable semantic search testing
+            let mut emb = vec![0.1; 768];
+            for (i, b) in text.bytes().enumerate() {
+                emb[i % 768] += (b as f32) / 255.0;
+            }
+            // Normalize slightly to avoid huge values
+            let norm: f32 = emb.iter().map(|x| x * x).sum::<f32>().sqrt();
+            if norm > 0.0 {
+                for v in emb.iter_mut() {
+                    *v /= norm;
+                }
+            }
+            return Ok(emb);
         }
     };
 
