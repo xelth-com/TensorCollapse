@@ -34,6 +34,14 @@ pub struct IngestRequest {
     pub peripheral_deps: Vec<String>,
 }
 
+#[derive(Deserialize, serde::Serialize)]
+pub struct TelemetryReport {
+    pub run_id: String,
+    pub device_id: String,
+    pub crash_pc: Option<String>,
+    pub trace_log: String,
+}
+
 pub async fn start_server(vault_dir: PathBuf, http_client: reqwest::Client) {
     let admin_token = env::var("TC_ADMIN_TOKEN").ok().filter(|s| !s.is_empty());
     if admin_token.is_none() {
@@ -51,6 +59,7 @@ pub async fn start_server(vault_dir: PathBuf, http_client: reqwest::Client) {
     let app = Router::new()
         .route("/execute", post(execute_tcl_handler))
         .route("/ingest", post(ingest_skill_handler))
+        .route("/telemetry", post(telemetry_handler))
         .with_state(state);
 
     let bind_addr = env::var("TC_BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".to_string());
@@ -129,6 +138,24 @@ async fn ingest_skill_handler(
     info!("Received ingestion request for skill '{}'", payload.name);
 
     match orchestrator::ingest_skill(payload, &state.vault_dir, &state.http_client).await {
+        Ok(result) => (StatusCode::OK, Json(result)).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    }
+}
+
+async fn telemetry_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(payload): Json<TelemetryReport>,
+) -> impl IntoResponse {
+    // Telemetry might come from untrusted devices, but we use admin token for now to prevent spam
+    if let Err(err) = check_auth(&headers, &state.admin_token) {
+        return err.into_response();
+    }
+
+    info!("Received telemetry report for run_id '{}' from device '{}'", payload.run_id, payload.device_id);
+
+    match orchestrator::record_telemetry(payload, &state.vault_dir).await {
         Ok(result) => (StatusCode::OK, Json(result)).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
     }

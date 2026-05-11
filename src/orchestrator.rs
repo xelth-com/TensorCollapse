@@ -15,6 +15,7 @@ use std::env;
 use uuid::Uuid;
 use serde::Serialize;
 use candle_core::{Tensor, Device};
+use crate::server::TelemetryReport;
 
 #[derive(Serialize)]
 pub struct ExecutionResponse {
@@ -104,6 +105,42 @@ pub async fn ingest_skill(
         skill_name: req.name,
         status: "success".to_string(),
         message: "Skill ingested, fingerprinted, and stored successfully.".to_string(),
+    })
+}
+
+#[derive(Serialize)]
+pub struct TelemetryResponse {
+    pub status: String,
+    pub message: String,
+}
+
+/// Records a hardware telemetry report for Fleet Learning.
+pub async fn record_telemetry(
+    report: TelemetryReport,
+    vault_dir: &Path,
+) -> Result<TelemetryResponse, String> {
+    let telemetry_dir = vault_dir.parent().unwrap_or(Path::new(".")).join("telemetry");
+
+    if let Err(e) = tokio::fs::create_dir_all(&telemetry_dir).await {
+        error!("Failed to create telemetry directory: {}", e);
+        return Err(format!("Failed to create telemetry directory: {}", e));
+    }
+
+    // Security: ensure run_id is safe for filenames
+    if !report.run_id.chars().all(|c| c.is_alphanumeric() || c == '-' || c == '_') {
+        return Err("Invalid run_id format".to_string());
+    }
+
+    let report_path = telemetry_dir.join(format!("{}_{}.json", report.run_id, Uuid::new_v4()));
+
+    let json_data = serde_json::to_string_pretty(&report).map_err(|e| e.to_string())?;
+    tokio::fs::write(&report_path, json_data).await.map_err(|e| format!("Failed to save telemetry: {}", e))?;
+
+    info!("Saved telemetry report to {:?}", report_path);
+
+    Ok(TelemetryResponse {
+        status: "success".to_string(),
+        message: "Telemetry recorded successfully.".to_string(),
     })
 }
 

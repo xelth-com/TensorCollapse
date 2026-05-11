@@ -57,28 +57,57 @@ pub fn merge_skills(vault_dir: &Path, workspace_dir: &Path, skill_names: &[Strin
     info!("Executing Tensor Math: Base + sum(Weight * Delta)");
     let mut merged_tensors: HashMap<String, Tensor> = HashMap::new();
 
-    for (name, base_tensor) in base_tensors.iter() {
-        let mut accumulated_delta = base_tensor.zeros_like().map_err(|e| e.to_string())?;
+    // 1. Gather all unique keys across base and all deltas
+    let mut all_keys = std::collections::HashSet::new();
+    for k in base_tensors.keys() {
+        all_keys.insert(k.clone());
+    }
+    for delta_map in &loaded_deltas {
+        for k in delta_map.keys() {
+            all_keys.insert(k.clone());
+        }
+    }
+
+    // 2. Process each key
+    for name in all_keys {
+        let base_opt = base_tensors.get(&name);
+
+        // Find the shape from the base tensor or the first delta that has it
+        let shape_and_type = base_opt
+            .map(|t| (t.shape().clone(), t.dtype()))
+            .or_else(|| {
+                loaded_deltas.iter().find_map(|d| d.get(&name).map(|t| (t.shape().clone(), t.dtype())))
+            });
+
+        if shape_and_type.is_none() {
+            continue;
+        }
+        let (shape, dtype) = shape_and_type.unwrap();
+
+        let mut accumulated_delta = Tensor::zeros(shape.clone(), dtype, &device).map_err(|e| e.to_string())?;
 
         for (idx, delta_map) in loaded_deltas.iter().enumerate() {
-            if let Some(delta_tensor) = delta_map.get(name) {
-                if base_tensor.shape() != delta_tensor.shape() {
+            if let Some(delta_tensor) = delta_map.get(&name) {
+                if shape != *delta_tensor.shape() {
                     warn!("Shape mismatch for tensor '{}' in delta {}. Skipping this delta.", name, idx);
                     continue;
                 }
 
                 let weight = weights[idx];
                 let weight_tensor = Tensor::new(weight as f32, &device).map_err(|e| e.to_string())?;
-
                 let scaled_delta = delta_tensor.broadcast_mul(&weight_tensor).map_err(|e| e.to_string())?;
-
                 accumulated_delta = accumulated_delta.add(&scaled_delta).map_err(|e| e.to_string())?;
             } else {
                 warn!("Tensor '{}' missing in delta {}.", name, idx);
             }
         }
 
-        let final_tensor = base_tensor.add(&accumulated_delta).map_err(|e| e.to_string())?;
+        let final_tensor = if let Some(base_tensor) = base_opt {
+            base_tensor.add(&accumulated_delta).map_err(|e| e.to_string())?
+        } else {
+            accumulated_delta
+        };
+
         merged_tensors.insert(name.clone(), final_tensor);
     }
 

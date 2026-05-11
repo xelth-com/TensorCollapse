@@ -30,8 +30,8 @@ def generate_mlir(tensor_dict):
     # Process each tensor layer
     for name, tensor in tensor_dict.items():
         flat_values = tensor.flatten().tolist()
-        # Format values as f32 MLIR array
-        vals_str = ", ".join(f"{v:.4f}" for v in flat_values)
+        # Format values as f32 MLIR array with full precision
+        vals_str = ", ".join(repr(v) for v in flat_values)
         shape_str = "x".join(str(d) for d in tensor.shape)
 
         mlir_lines.append(f"  // Layer: {name}")
