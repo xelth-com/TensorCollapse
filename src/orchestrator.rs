@@ -46,8 +46,8 @@ pub async fn ingest_skill(
     let bin_path = Path::new(&req.bin_path);
     if env::var("TC_MOCK_FINGERPRINT").unwrap_or_default() != "1" {
         let meta = std::fs::metadata(bin_path).map_err(|e| format!("Cannot access bin_path: {}", e))?;
-        if meta.len() == 0 {
-            return Err("Provided binary file is empty".to_string());
+        if meta.len() < 16 {
+            return Err("Provided binary file is too small to be a valid artifact".to_string());
         }
     }
 
@@ -257,8 +257,10 @@ mod tests {
     use super::*;
     use std::fs;
     use crate::server::IngestRequest;
+    use serial_test::serial;
 
     #[tokio::test]
+    #[serial]
     async fn test_ingest_skill_mocked() {
         let tmp = std::env::temp_dir().join("tc_ingest_test");
         let _ = fs::remove_dir_all(&tmp);
@@ -286,5 +288,8 @@ mod tests {
         assert!(delta_path.exists(), "Delta safetensors should be saved");
 
         let _ = fs::remove_dir_all(&tmp);
+
+        // Clean up environment to prevent poisoning other tests
+        unsafe { std::env::remove_var("TC_MOCK_FINGERPRINT"); }
     }
 }

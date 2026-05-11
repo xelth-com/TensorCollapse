@@ -67,6 +67,8 @@ pub async fn start_server(vault_dir: PathBuf, http_client: reqwest::Client) {
     }
 }
 
+use subtle::ConstantTimeEq;
+
 fn check_auth(headers: &HeaderMap, token: &Option<String>) -> Result<(), (StatusCode, String)> {
     if let Some(expected_token) = token {
         let auth_header = headers.get("Authorization")
@@ -74,7 +76,11 @@ fn check_auth(headers: &HeaderMap, token: &Option<String>) -> Result<(), (Status
             .unwrap_or("");
 
         let expected_bearer = format!("Bearer {}", expected_token);
-        if auth_header != expected_bearer {
+
+        // Use constant-time comparison to prevent timing attacks
+        if bool::from(auth_header.as_bytes().ct_eq(expected_bearer.as_bytes())) {
+            return Ok(());
+        } else {
             return Err((StatusCode::UNAUTHORIZED, "Invalid or missing token".to_string()));
         }
     }
