@@ -36,6 +36,25 @@ pub struct ExecutionContext {
     pub workspace_dir: PathBuf,
 }
 
+/// A RAII guard to automatically clean up the execution workspace upon completion or error.
+pub struct WorkspaceGuard {
+    pub path: PathBuf,
+    pub keep: bool,
+}
+
+impl Drop for WorkspaceGuard {
+    fn drop(&mut self) {
+        if !self.keep && self.path.exists() {
+            tracing::info!("Cleaning up temporary workspace at {:?}", self.path);
+            if let Err(e) = std::fs::remove_dir_all(&self.path) {
+                tracing::warn!("Failed to clean up workspace {:?}: {}", self.path, e);
+            }
+        } else if self.keep {
+            tracing::info!("TC_KEEP_WORKSPACE is set. Retaining artifacts at {:?}", self.path);
+        }
+    }
+}
+
 /// Ingests a compiled binary into the Tensor Vault by generating a behavioral fingerprint.
 pub async fn ingest_skill(
     req: IngestRequest,
@@ -161,6 +180,13 @@ pub async fn execute_plan(
         return Err(err);
     }
 
+    // Initialize the RAII cleanup guard
+    let keep_workspace = env::var("TC_KEEP_WORKSPACE").unwrap_or_else(|_| "0".to_string());
+    let _workspace_guard = WorkspaceGuard {
+        path: workspace_dir.clone(),
+        keep: keep_workspace == "1" || keep_workspace.to_lowercase() == "true",
+    };
+
     info!("Orchestrator executing strongly typed plan (Run ID: {}):", run_id);
     info!("  Intent: {}", plan.intent);
     info!("  Target ISA: {}", plan.target_isa);
@@ -211,7 +237,7 @@ pub async fn execute_plan(
 
                 let weights = vec![1.0; context.retrieved_skills.len()];
 
-                if let Err(e) = compose::merge_skills(vault_dir, &context.workspace_dir, &context.retrieved_skills, &weights) {
+                if let Err(e) = compose::merge_skills(vault_dir, &context.workspace_dir, &context.retrieved_skills, &weights, method) {
                     error!("    Composition failed: {}", e);
                     return Err(format!("Composition step failed: {}", e));
                 }
@@ -271,16 +297,8 @@ pub async fn execute_plan(
         }
     }
 
-    // Workspace Garbage Collection
-    let keep_workspace = env::var("TC_KEEP_WORKSPACE").unwrap_or_else(|_| "0".to_string());
-    if keep_workspace == "1" || keep_workspace.to_lowercase() == "true" {
-        info!("TC_KEEP_WORKSPACE is set. Retaining artifacts at {:?}", workspace_dir);
-    } else {
-        info!("Cleaning up temporary workspace at {:?}", workspace_dir);
-        if let Err(e) = tokio::fs::remove_dir_all(&workspace_dir).await {
-            warn!("Failed to clean up workspace {:?}: {}", workspace_dir, e);
-        }
-    }
+    // Note: The `_workspace_guard` will automatically clean up the directory
+    // when it falls out of scope here (unless TC_KEEP_WORKSPACE is true).
 
     Ok(ExecutionResponse {
         run_id: run_id.clone(),

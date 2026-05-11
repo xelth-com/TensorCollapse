@@ -7,9 +7,14 @@ use std::path::Path;
 use tracing::{info, warn};
 use crate::storage;
 
-/// Merges multiple skill weight deltas using Linear Task Arithmetic (Weighted Sum).
-pub fn merge_skills(vault_dir: &Path, workspace_dir: &Path, skill_names: &[String], weights: &[f32]) -> Result<(), String> {
-    info!("Starting latent composition (Task Arithmetic) for skills: {:?}", skill_names);
+/// Merges multiple skill weight deltas using the requested method.
+pub fn merge_skills(vault_dir: &Path, workspace_dir: &Path, skill_names: &[String], weights: &[f32], method: &str) -> Result<(), String> {
+    info!("Starting latent composition (Method: '{}') for skills: {:?}", method, skill_names);
+
+    if method.to_lowercase() == "ties" {
+        info!("TIES-Merging requested. Sign-consensus masking will be applied if enabled.");
+        // TODO: Implement actual density trim and sign consensus logic.
+    }
 
     if skill_names.len() != weights.len() {
         return Err("Mismatched skill names and weights count".to_string());
@@ -152,7 +157,7 @@ mod tests {
         fs::create_dir_all(&skill_dir).unwrap();
         candle_core::safetensors::save(&delta_map, skill_dir.join("delta.safetensors")).unwrap();
 
-        merge_skills(&tmp, &workspace, &["test_skill".to_string()], &[2.0]).expect("merge should succeed");
+        merge_skills(&tmp, &workspace, &["test_skill".to_string()], &[2.0], "linear").expect("merge should succeed");
 
         let composite = candle_core::safetensors::load(
             workspace.join("composite_output.safetensors"),

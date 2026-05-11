@@ -12,15 +12,13 @@ mod compile;
 
 use tokio::process::Command;
 
-use std::env;
-
 /// Checks for required external dependencies to assist in debugging deployment.
 async fn check_environment() {
     if Command::new("qemu-system-riscv32").arg("--version").output().await.is_err() {
         tracing::warn!("qemu-system-riscv32 not found on PATH. The 'Verify' step will fail.");
     }
 
-    let python_bin = env::var("TC_PYTHON_BIN").unwrap_or_else(|_| "python3".to_string());
+    let python_bin = lower::get_python_bin();
     if Command::new(&python_bin).arg("--version").output().await.is_err() {
         tracing::warn!("'{}' not found on PATH. The 'Lower' step will fail. (Override with TC_PYTHON_BIN)", python_bin);
     }

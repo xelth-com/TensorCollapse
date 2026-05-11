@@ -8,6 +8,20 @@ use tracing::{info, error};
 use std::path::{Path, PathBuf};
 use std::env;
 
+/// Intelligently resolves the Python executable name.
+pub fn get_python_bin() -> String {
+    if let Ok(val) = env::var("TC_PYTHON_BIN") {
+        return val;
+    }
+
+    // Fallback logic for Windows where `python3` might not exist but `python` does.
+    if std::process::Command::new("python3").arg("--version").output().is_ok() {
+        "python3".to_string()
+    } else {
+        "python".to_string()
+    }
+}
+
 /// Invokes the Python Hyperdecoder to translate the composite safetensors into MLIR.
 pub async fn generate_mlir(workspace_dir: &Path) -> Result<PathBuf, String> {
     let input_tensor = workspace_dir.join("composite_output.safetensors");
@@ -25,7 +39,7 @@ pub async fn generate_mlir(workspace_dir: &Path) -> Result<PathBuf, String> {
         return Err("Hyperdecoder script not found at scripts/hyperdecoder.py".to_string());
     }
 
-    let python_bin = env::var("TC_PYTHON_BIN").unwrap_or_else(|_| "python3".to_string());
+    let python_bin = get_python_bin();
 
     let mut cmd = Command::new(&python_bin);
     cmd.arg(script_path)
