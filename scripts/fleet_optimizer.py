@@ -69,6 +69,16 @@ def main():
     os.makedirs(VAULT_DIR, exist_ok=True)
     save_file(tensors, base_model_path)
 
+    # Cleanup processed telemetry to prevent double-counting
+    telemetry_dir = os.path.join(os.path.dirname(os.path.abspath(VAULT_DIR)), "telemetry")
+    if os.path.exists(telemetry_dir):
+        cleaned_count = 0
+        for f in os.listdir(telemetry_dir):
+            if f.endswith(".json"):
+                os.remove(os.path.join(telemetry_dir, f))
+                cleaned_count += 1
+        print(f"[*] Cleaned up {cleaned_count} processed telemetry reports.")
+
     print("[+] Fleet optimization complete. Global manifold adjusted.")
 
 if __name__ == "__main__":
