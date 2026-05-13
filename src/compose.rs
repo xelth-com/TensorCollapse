@@ -111,8 +111,13 @@ pub fn merge_skills(vault_dir: &Path, workspace_dir: &Path, skill_names: &[Strin
         let mut accumulated_vec = vec![0.0f32; num_elements];
 
         if is_ties && !delta_vectors.is_empty() {
-            // TIES-Merging Step 1: Density Trim (Top 20% magnitude)
-            let trim_ratio = 0.2_f32;
+            // TIES-Merging Step 1: Density Trim (Top K% magnitude)
+            let trim_ratio = std::env::var("TC_TIES_TRIM_RATIO")
+                .unwrap_or_else(|_| "0.2".to_string())
+                .parse::<f32>()
+                .unwrap_or(0.2)
+                .clamp(0.0, 1.0);
+
             let keep_count = ((num_elements as f32) * trim_ratio).max(1.0) as usize;
 
             if keep_count < num_elements {
@@ -323,6 +328,48 @@ mod tests {
         for v in &values {
             assert!((v - 1.0).abs() < 1e-6, "expected 1.0 due to shape mismatch skip, got {}", v);
         }
+
+        let _ = fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn test_merge_skills_non_square() {
+        let tmp = std::env::temp_dir().join("tc_compose_non_square_test");
+        let workspace = tmp.join("workspace");
+        let _ = fs::remove_dir_all(&tmp);
+        fs::create_dir_all(&tmp).unwrap();
+        fs::create_dir_all(&workspace).unwrap();
+
+        let device = Device::Cpu;
+
+        // Base is (1, 4)
+        let base = Tensor::from_vec(vec![1.0f32, 2.0, 3.0, 4.0], (1, 4), &device).unwrap();
+        let mut base_map = HashMap::new();
+        base_map.insert("layer.weight".to_string(), base);
+        candle_core::safetensors::save(&base_map, tmp.join("base_model.safetensors")).unwrap();
+
+        // Delta is (1, 4)
+        let delta = Tensor::from_vec(vec![0.1f32, 0.2, 0.3, 0.4], (1, 4), &device).unwrap();
+        let mut delta_map = HashMap::new();
+        delta_map.insert("layer.weight".to_string(), delta);
+        let skill_dir = tmp.join("test_skill_rect");
+        fs::create_dir_all(&skill_dir).unwrap();
+        candle_core::safetensors::save(&delta_map, skill_dir.join("delta.safetensors")).unwrap();
+
+        merge_skills(&tmp, &workspace, &["test_skill_rect".to_string()], &[1.0], "linear").expect("merge should succeed");
+
+        let composite = candle_core::safetensors::load(
+            workspace.join("composite_output.safetensors"),
+            &device,
+        ).expect("composite should load");
+
+        let result = composite.get("layer.weight").expect("layer.weight present");
+        let values: Vec<f32> = result.flatten_all().unwrap().to_vec1().unwrap();
+
+        assert!((values[0] - 1.1).abs() < 1e-6);
+        assert!((values[1] - 2.2).abs() < 1e-6);
+        assert!((values[2] - 3.3).abs() < 1e-6);
+        assert!((values[3] - 4.4).abs() < 1e-6);
 
         let _ = fs::remove_dir_all(&tmp);
     }
