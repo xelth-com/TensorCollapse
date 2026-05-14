@@ -11,6 +11,7 @@ mod lower;
 mod compile;
 
 use tokio::process::Command;
+use std::env;
 
 /// Checks for required external dependencies to assist in debugging deployment.
 async fn check_environment() {
@@ -21,6 +22,11 @@ async fn check_environment() {
     let python_bin = lower::get_python_bin();
     if Command::new(&python_bin).arg("--version").output().await.is_err() {
         tracing::warn!("'{}' not found on PATH. The 'Lower' step will fail. (Override with TC_PYTHON_BIN)", python_bin);
+    }
+
+    let esptool_bin = env::var("TC_ESPTOOL_BIN").unwrap_or_else(|_| "esptool.py".to_string());
+    if Command::new(&esptool_bin).arg("version").output().await.is_err() {
+        tracing::warn!("'{}' not found on PATH. The 'Flash' step will fail. (Override with TC_ESPTOOL_BIN)", esptool_bin);
     }
 }
 

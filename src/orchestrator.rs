@@ -328,7 +328,45 @@ pub async fn execute_plan(
                     return Err(format!("Flash step failed: {}", err_msg));
                 }
 
-                info!("    Flashing complete to {}.", device);
+                let firmware_path = context.workspace_dir.join("firmware.bin");
+                if !firmware_path.exists() {
+                    let err_msg = "Firmware binary not found. Did the compilation step fail or was it skipped?";
+                    error!("    {}", err_msg);
+                    return Err(format!("Flash step failed: {}", err_msg));
+                }
+
+                let esptool_bin = env::var("TC_ESPTOOL_BIN").unwrap_or_else(|_| "esptool.py".to_string());
+                info!("    Invoking {} for device {}...", esptool_bin, device);
+
+                let mut cmd = tokio::process::Command::new(&esptool_bin);
+                cmd.args(&[
+                    "--chip", "esp32c3",
+                    "--port", &device,
+                    "write_flash",
+                    "0x10000",
+                    firmware_path.to_str().unwrap()
+                ]);
+
+                // Flashing can take time depending on binary size; 60 seconds is a safe upper bound
+                match tokio::time::timeout(std::time::Duration::from_secs(60), cmd.output()).await {
+                    Ok(Ok(out)) if out.status.success() => {
+                        let stdout = String::from_utf8_lossy(&out.stdout);
+                        info!("    Flashing complete to {}:\n{}", device, stdout.trim());
+                    }
+                    Ok(Ok(out)) => {
+                        let stderr = String::from_utf8_lossy(&out.stderr);
+                        error!("    Flashing failed:\n{}", stderr.trim());
+                        return Err(format!("Flash step failed: {} exited with status {}", esptool_bin, out.status));
+                    }
+                    Ok(Err(e)) => {
+                        error!("    Failed to invoke {}: {}", esptool_bin, e);
+                        return Err(format!("Flash step failed: {}", e));
+                    }
+                    Err(_) => {
+                        error!("    Flashing timed out after 60 seconds");
+                        return Err("Flash step timed out".to_string());
+                    }
+                }
             }
         }
     }
