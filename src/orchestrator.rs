@@ -336,11 +336,12 @@ pub async fn execute_plan(
                 }
 
                 let esptool_bin = env::var("TC_ESPTOOL_BIN").unwrap_or_else(|_| "esptool.py".to_string());
-                info!("    Invoking {} for device {}...", esptool_bin, device);
+                let chip = env::var("TC_ESPTOOL_CHIP").unwrap_or_else(|_| "esp32c5".to_string());
+                info!("    Invoking {} (chip={}) for device {}...", esptool_bin, chip, device);
 
                 let mut cmd = tokio::process::Command::new(&esptool_bin);
                 cmd.args(&[
-                    "--chip", "esp32c3",
+                    "--chip", &chip,
                     "--port", &device,
                     "write_flash",
                     "0x10000",
