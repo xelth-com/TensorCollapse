@@ -2,7 +2,7 @@
 //! Exposes endpoints for the LLM to submit TCL (TensorCollapse Language) plans.
 
 use axum::{
-    routing::post,
+    routing::{post, get},
     Router,
     response::IntoResponse,
     http::{StatusCode, HeaderMap},
@@ -60,6 +60,7 @@ pub async fn start_server(vault_dir: PathBuf, http_client: reqwest::Client) {
         .route("/execute", post(execute_tcl_handler))
         .route("/ingest", post(ingest_skill_handler))
         .route("/telemetry", post(telemetry_handler).get(get_telemetry_handler))
+        .route("/skills", get(get_skills_handler))
         .with_state(state);
 
     let bind_addr = env::var("TC_BIND_ADDR").unwrap_or_else(|_| "0.0.0.0:3000".to_string());
@@ -172,6 +173,22 @@ async fn get_telemetry_handler(
     info!("Received request to retrieve fleet telemetry.");
 
     match orchestrator::get_telemetry(&state.vault_dir).await {
+        Ok(result) => (StatusCode::OK, Json(result)).into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+    }
+}
+
+async fn get_skills_handler(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> impl IntoResponse {
+    if let Err(err) = check_auth(&headers, &state.admin_token) {
+        return err.into_response();
+    }
+
+    info!("Received request to list available skills.");
+
+    match crate::storage::list_skills(&state.vault_dir) {
         Ok(result) => (StatusCode::OK, Json(result)).into_response(),
         Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
     }
