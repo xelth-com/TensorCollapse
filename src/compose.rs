@@ -114,14 +114,14 @@ pub fn merge_skills(vault_dir: &Path, workspace_dir: &Path, skill_names: &[Strin
             // TIES-Merging Step 1: Density Trim (Top K% magnitude)
             let trim_ratio_str = std::env::var("TC_TIES_TRIM_RATIO").unwrap_or_else(|_| "0.2".to_string());
             let trim_ratio = match trim_ratio_str.parse::<f32>() {
-                Ok(v) => {
+                Ok(v) if !v.is_nan() => {
                     let clamped = v.clamp(0.0, 1.0);
                     if clamped != v {
                         warn!("TC_TIES_TRIM_RATIO ({}) out of bounds. Clamped to {}", v, clamped);
                     }
                     clamped
                 }
-                Err(_) => {
+                _ => {
                     warn!("Invalid TC_TIES_TRIM_RATIO ('{}'). Falling back to 0.2", trim_ratio_str);
                     0.2
                 }
