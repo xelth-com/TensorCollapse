@@ -87,7 +87,7 @@ pub async fn ingest_skill(
         name: req.name.clone(),
         target_isa: req.target_isa,
         peripheral_deps: req.peripheral_deps,
-        embedding: Some(fp.embedding),
+        embedding: Some(fp.embedding.clone()),
     };
 
     storage::save_manifest(vault_dir, &req.name, &manifest)?;
@@ -99,10 +99,21 @@ pub async fn ingest_skill(
 
     if base_model_path.exists() {
         if let Ok(base_tensors) = candle_core::safetensors::load(&base_model_path, &device) {
-            info!("Inferring delta shapes from base model...");
+            info!("Inferring delta shapes from base model and injecting semantic fingerprint...");
             for (k, v) in base_tensors.iter() {
-                if let Ok(zeros) = Tensor::zeros(v.shape(), v.dtype(), &device) {
-                    tensors.insert(k.clone(), zeros);
+                let elem_count = v.elem_count();
+                let mut emb_data = vec![0.0f32; elem_count];
+
+                // Project the semantic embedding into the delta tensor's shape
+                for i in 0..elem_count.min(fp.embedding.len()) {
+                    // Scale down the embedding so it acts as a gentle delta shift (Task Arithmetic)
+                    emb_data[i] = fp.embedding[i] * 0.1;
+                }
+
+                if let Ok(delta_tensor) = Tensor::from_vec(emb_data, v.shape().clone(), &device) {
+                    tensors.insert(k.clone(), delta_tensor);
+                } else {
+                    warn!("Failed to create tensor from embedding vector for key '{}'", k);
                 }
             }
         }
