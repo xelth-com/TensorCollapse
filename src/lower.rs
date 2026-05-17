@@ -1,20 +1,21 @@
 //! Lowering Pipeline (Hyperdecoder & MLIR)
-//! Shells out to the external Python Hyperdecoder to translate
-//! composed latent tensors into executable Behavioral IR.
+//! Now delegates to the persistent PyTorch FastAPI daemon for instant execution.
 
-use tokio::process::Command;
-use tokio::time::{timeout, Duration};
+use tokio::fs;
 use tracing::{info, error};
 use std::path::{Path, PathBuf};
-use std::env;
+use serde::Serialize;
 
-/// Intelligently resolves the Python executable name.
+#[derive(Serialize)]
+struct DecodeRequest {
+    input_path: String,
+}
+
+/// Intelligently resolves the Python executable name (Kept for backward compat with other scripts).
 pub fn get_python_bin() -> String {
-    if let Ok(val) = env::var("TC_PYTHON_BIN") {
+    if let Ok(val) = std::env::var("TC_PYTHON_BIN") {
         return val;
     }
-
-    // Fallback logic for Windows where `python3` might not exist but `python` does.
     if std::process::Command::new("python3").arg("--version").output().is_ok() {
         "python3".to_string()
     } else {
@@ -22,54 +23,39 @@ pub fn get_python_bin() -> String {
     }
 }
 
-/// Invokes the Python Hyperdecoder to translate the composite safetensors into MLIR.
+/// Sends the composite safetensors to the local Hyperdecoder daemon.
 pub async fn generate_mlir(workspace_dir: &Path) -> Result<PathBuf, String> {
     let input_tensor = workspace_dir.join("composite_output.safetensors");
     let output_mlir = workspace_dir.join("behavioral_ir.mlir");
 
     if !input_tensor.exists() {
-        return Err(format!("Cannot lower to MLIR: composite tensor not found at {:?}", input_tensor));
+        return Err(format!("Cannot lower: composite tensor not found at {:?}", input_tensor));
     }
 
-    info!("Invoking Hyperdecoder on {:?}", input_tensor);
+    info!("Requesting MLIR generation from Hyperdecoder Daemon...");
 
-    // We assume the script is run from the project root.
-    let script_path = Path::new("scripts/hyperdecoder.py");
-    if !script_path.exists() {
-        return Err("Hyperdecoder script not found at scripts/hyperdecoder.py".to_string());
-    }
-
-    let python_bin = get_python_bin();
-
-    let mut cmd = Command::new(&python_bin);
-    cmd.arg(script_path)
-        .arg("--input")
-        .arg(&input_tensor)
-        .arg("--output")
-        .arg(&output_mlir);
-
-    // Apply a 60-second timeout to the hyperdecoder execution
-    let execution_result = timeout(Duration::from_secs(60), cmd.output()).await;
-
-    let output = match execution_result {
-        Ok(Ok(out)) => out,
-        Ok(Err(e)) => {
-            return Err(format!("Failed to execute '{}': {}", python_bin, e));
-        }
-        Err(_) => {
-            error!("Hyperdecoder execution timed out after 60 seconds");
-            return Err("Hyperdecoder execution timed out".to_string());
-        }
+    let client = reqwest::Client::new();
+    let req_body = DecodeRequest {
+        input_path: input_tensor.to_string_lossy().to_string(),
     };
 
-    if output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout);
-        info!("Hyperdecoder output:\n{}", stdout.trim());
-        info!("Successfully generated MLIR at {:?}", output_mlir);
-        Ok(output_mlir)
-    } else {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        error!("Hyperdecoder failed:\n{}", stderr.trim());
-        Err(format!("Hyperdecoder exited with status {}", output.status))
+    // The daemon is hardcoded to port 8000 for now.
+    let res = client.post("http://127.0.0.1:8000/decode")
+        .json(&req_body)
+        .send()
+        .await
+        .map_err(|e| format!("Failed to connect to Hyperdecoder Daemon (Is it running?): {}", e))?;
+
+    if !res.status().is_success() {
+        let err_msg = res.text().await.unwrap_or_default();
+        error!("Hyperdecoder HTTP Error: {}", err_msg);
+        return Err(format!("Hyperdecoder HTTP Error: {}", err_msg));
     }
+
+    let mlir_content = res.text().await.map_err(|e| format!("Failed to read MLIR response: {}", e))?;
+
+    fs::write(&output_mlir, mlir_content).await.map_err(|e| format!("Failed to write MLIR file: {}", e))?;
+
+    info!("Successfully received neural-driven MLIR at {:?}", output_mlir);
+    Ok(output_mlir)
 }
