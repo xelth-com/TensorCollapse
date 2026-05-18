@@ -22,6 +22,7 @@ env = os.environ.copy()
 env["TC_BIND_ADDR"] = "127.0.0.1:3099"
 env["TC_MOCK_FINGERPRINT"] = "1"
 env["TC_ADMIN_TOKEN"] = "hunter2"
+env["TC_ESPTOOL_BIN"] = "esptool"  # Windows installs as `esptool.exe`, not `esptool.py`
 subprocess.Popen(
     ["cmd", "/k", "title Rust Orchestrator && echo Starting Axum Server... && cargo run"],
     env=env,

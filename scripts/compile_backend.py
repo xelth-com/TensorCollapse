@@ -80,9 +80,9 @@ fn main() -> ! {{
     let latent_behavior: [f32; {len(floats)}] = [{floats_str}];
 
     println!(">>> TENSOR COLLAPSE FIRMWARE INITIATED <<<");
-    println!("Neural Parameters: {{:?}}", latent_behavior);
 
     loop {{
+        println!("Neural Parameters: {{:?}}", latent_behavior);
         println!("Executing collapsed latent behavior...");
         delay.delay_millis(2000);
     }}
