@@ -19,7 +19,7 @@ headers = {
     "Authorization": "Bearer hunter2",
     "Content-Type": "text/plain"
 }
-tcl_payload = '(plan :intent "Give me FTM capabilities" :target (:isa "rv32imac") :steps ((retrieve :query "wifi ftm tracker" :k 1) (compose :method "ties") (lower) (verify :on "qemu")))'
+tcl_payload = '(plan :intent "Give me FTM capabilities" :target (:isa "rv32imac") :steps ((retrieve :query "wifi ftm tracker" :k 1) (compose :method "ties") (lower) (verify :on "qemu") (flash :device "COM6")))'
 
 print(f"Payload: {tcl_payload}")
 req = urllib.request.Request(url, data=tcl_payload.encode('utf-8'), headers=headers, method='POST')
