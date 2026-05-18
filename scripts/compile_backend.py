@@ -74,17 +74,43 @@ esp_bootloader_esp_idf::esp_app_desc!();
 
 #[esp_hal::main]
 fn main() -> ! {{
-    let _peripherals = esp_hal::init(esp_hal::Config::default());
+    let peripherals = esp_hal::init(esp_hal::Config::default());
     let delay = Delay::new();
 
     let latent_behavior: [f32; {len(floats)}] = [{floats_str}];
 
     println!(">>> TENSOR COLLAPSE FIRMWARE INITIATED <<<");
+    println!("Neural Parameters: {{:?}}", latent_behavior);
+
+    // NEURAL-TO-HARDWARE ROUTER (DNA)
+    // Parameter 0 decides the GPIO pin. We modulo by a safe set of pins (e.g., 2, 4, 8, 12, 13)
+    let pin_choice = (latent_behavior[0].abs() as u32) % 5;
+
+    // Parameter 1 decides the delay in ms (bounded to 100-2000ms)
+    let mut blink_delay = latent_behavior[1].abs() as u32;
+    if blink_delay < 100 {{ blink_delay = 100; }}
+    if blink_delay > 2000 {{ blink_delay = 2000; }}
+
+    println!("Latent mapping -> Pin Choice Index: {{}}, Delay: {{}}ms", pin_choice, blink_delay);
+
+    // Output::new in esp-hal 1.1.1 internally type-erases the pin,
+    // so all match arms unify to the same Output<'static> type.
+    use esp_hal::gpio::{{Level, Output, OutputConfig}};
+
+    let mut dynamic_pin: Output<'static> = match pin_choice {{
+        0 => Output::new(peripherals.GPIO2, Level::Low, OutputConfig::default()),
+        1 => Output::new(peripherals.GPIO4, Level::Low, OutputConfig::default()),
+        2 => Output::new(peripherals.GPIO8, Level::Low, OutputConfig::default()),
+        3 => Output::new(peripherals.GPIO12, Level::Low, OutputConfig::default()),
+        _ => Output::new(peripherals.GPIO13, Level::Low, OutputConfig::default()),
+    }};
 
     loop {{
-        println!("Neural Parameters: {{:?}}", latent_behavior);
-        println!("Executing collapsed latent behavior...");
-        delay.delay_millis(2000);
+        println!("Executing collapsed latent behavior on pin index {{}}...", pin_choice);
+        dynamic_pin.set_high();
+        delay.delay_millis(blink_delay);
+        dynamic_pin.set_low();
+        delay.delay_millis(blink_delay);
     }}
 }}
 """
