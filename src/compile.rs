@@ -16,9 +16,9 @@ pub async fn compile_to_bin(workspace_dir: &Path) -> Result<PathBuf, String> {
 
     info!("Compiling MLIR to binary: {:?}", input_mlir);
 
-    let script_path = Path::new("scripts/mock_llvm.py");
+    let script_path = Path::new("scripts/compile_backend.py");
     if !script_path.exists() {
-        return Err("LLVM mock script not found at scripts/mock_llvm.py".to_string());
+        return Err("Compile backend script not found at scripts/compile_backend.py".to_string());
     }
 
     let python_bin = crate::lower::get_python_bin();
@@ -35,12 +35,12 @@ pub async fn compile_to_bin(workspace_dir: &Path) -> Result<PathBuf, String> {
 
     if output.status.success() {
         let stdout = String::from_utf8_lossy(&output.stdout);
-        info!("LLVM Mock output:\n{}", stdout.trim());
+        info!("Compiler Backend output:\n{}", stdout.trim());
         info!("Successfully compiled MLIR to {:?}", output_bin);
         Ok(output_bin)
     } else {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        error!("LLVM Mock failed:\n{}", stderr.trim());
+        error!("Compiler Backend failed:\n{}", stderr.trim());
         Err(format!("Compilation exited with status {}", output.status))
     }
 }
