@@ -5,3 +5,8 @@ fastapi>=0.100.0
 uvicorn>=0.22.0
 pydantic>=2.0.0
 pyserial>=3.5
+
+# Optional: local semantic embeddings for the daemon's /embed endpoint
+# (replaces the Jina API; orchestrator uses it when TC_EMBED_URL is set).
+# Heavy download on first model load (~80 MB). Install manually when needed:
+#   pip install sentence-transformers>=3.0

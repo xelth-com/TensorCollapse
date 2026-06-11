@@ -1,16 +1,59 @@
 #!/usr/bin/env python3
 """
 TensorCollapse Compiler Backend
-Parses Behavioral MLIR and transpiles it into a bare-metal Rust project.
-Compiles the project using Cargo and extracts a flashable .bin via espflash.
+Parses the Behavioral IR (named TC_BEHAVIOR schema embedded in MLIR) and
+transpiles it into a bare-metal Rust project. Compiles via Cargo and extracts
+a flashable .bin via espflash.
+
+The behavior schema is produced by the Hyperdecoder's SMOOTH collapse map
+(pin = argmax of 5 logits, period = sigmoid-bounded). This backend only
+materializes the schema into silicon — no behavioral decisions happen here.
 """
 
 import argparse
+import json
 import sys
 import os
 import re
 import shutil
 import subprocess
+
+SAFE_PINS = ["GPIO2", "GPIO4", "GPIO8", "GPIO12", "GPIO13"]
+
+
+def parse_behavior(content):
+    """Extracts the named behavior schema from the MLIR text.
+
+    Primary: `// TC_BEHAVIOR: {...}` JSON line (Phase 4+).
+    Fallback: legacy dense<[...]> floats mapped through the OLD chaotic
+    abs%5 formula, so pre-Phase-4 MLIR artifacts still compile."""
+    m = re.search(r'//\s*TC_BEHAVIOR:\s*(\{.*\})', content)
+    if m:
+        try:
+            schema = json.loads(m.group(1))
+            pin_index = int(schema["pin_index"]) % len(SAFE_PINS)
+            period_ms = max(100, min(2000, int(schema["period_ms"])))
+            raw = [float(v) for v in schema.get("raw_params", [])] or [0.0]
+            return pin_index, period_ms, raw, "schema"
+        except (json.JSONDecodeError, KeyError, ValueError) as e:
+            print(f"[-] Warning: malformed TC_BEHAVIOR line ({e}); trying legacy dense<> fallback.",
+                  file=sys.stderr)
+
+    floats = []
+    for match in re.findall(r'dense<\[(.*?)\]>', content):
+        for p in (s.strip() for s in match.split(",") if s.strip()):
+            try:
+                floats.append(float(p))
+            except ValueError:
+                pass
+    if not floats:
+        print("[-] Warning: No behavioral parameters found in MLIR. Using defaults.", file=sys.stderr)
+        floats = [0.0, 500.0]
+
+    pin_index = int(abs(floats[0])) % len(SAFE_PINS)
+    period_ms = max(100, min(2000, int(abs(floats[1])) if len(floats) > 1 else 500))
+    return pin_index, period_ms, floats, "legacy-dense"
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -29,27 +72,17 @@ def main():
     with open(input_mlir, "r") as f:
         content = f.read()
 
-    # Extract dense array values
-    pattern = re.compile(r'dense<\[(.*?)\]>')
-    matches = pattern.findall(content)
+    pin_index, period_ms, raw_params, source = parse_behavior(content)
+    print(f"[*] Behavior ({source}): pin_index={pin_index} ({SAFE_PINS[pin_index]}), period_ms={period_ms}")
 
-    floats = []
-    for match in matches:
-        parts = [p.strip() for p in match.split(",") if p.strip()]
-        for p in parts:
-            try:
-                floats.append(float(p))
-            except ValueError:
-                pass
+    floats_str = ", ".join(f"{v}f32" for v in raw_params)
+    half_period = max(1, period_ms // 2)
 
-    if not floats:
-        print("[-] Warning: No behavioral parameters found in MLIR. Using default.", file=sys.stderr)
-        floats = [0.0]
-
-    floats_str = ", ".join(f"{v}f32" for v in floats)
-
-    seed_dir = os.path.abspath("../esp32c5-seed-testbed")
-    build_dir = os.path.abspath("../tc-firmware-build")
+    # Anchor sibling dirs to the repo root (parent of scripts/), not the CWD,
+    # so the backend works no matter where it is invoked from.
+    repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    seed_dir = os.environ.get("TC_SEED_DIR", os.path.join(os.path.dirname(repo_root), "esp32c5-seed-testbed"))
+    build_dir = os.environ.get("TC_FW_BUILD_DIR", os.path.join(os.path.dirname(repo_root), "tc-firmware-build"))
 
     if not os.path.exists(seed_dir):
         print(f"[-] Error: Base template {seed_dir} not found.", file=sys.stderr)
@@ -62,6 +95,12 @@ def main():
         shutil.rmtree(os.path.join(build_dir, "src"), ignore_errors=True)
 
     shutil.copytree(seed_dir, build_dir, ignore=shutil.ignore_patterns("target", ".git"), dirs_exist_ok=True)
+
+    match_arms = "\n".join(
+        f"        {i} => Output::new(peripherals.{pin}, Level::Low, OutputConfig::default()),"
+        for i, pin in enumerate(SAFE_PINS[:-1])
+    )
+    last_pin = SAFE_PINS[-1]
 
     rust_code = f"""#![no_std]
 #![no_main]
@@ -77,40 +116,33 @@ fn main() -> ! {{
     let peripherals = esp_hal::init(esp_hal::Config::default());
     let delay = Delay::new();
 
-    let latent_behavior: [f32; {len(floats)}] = [{floats_str}];
+    // Provenance: raw decoder outputs that produced this behavior
+    let latent_behavior: [f32; {len(raw_params)}] = [{floats_str}];
+
+    // Collapsed behavior schema (decided upstream by the smooth collapse map)
+    let pin_index: u32 = {pin_index};
+    let period_ms: u32 = {period_ms};
 
     println!(">>> TENSOR COLLAPSE FIRMWARE INITIATED <<<");
     println!("Neural Parameters: {{:?}}", latent_behavior);
-
-    // NEURAL-TO-HARDWARE ROUTER (DNA)
-    // Parameter 0 decides the GPIO pin. We modulo by a safe set of pins (e.g., 2, 4, 8, 12, 13)
-    let pin_choice = (latent_behavior[0].abs() as u32) % 5;
-
-    // Parameter 1 decides the delay in ms (bounded to 100-2000ms)
-    let mut blink_delay = latent_behavior[1].abs() as u32;
-    if blink_delay < 100 {{ blink_delay = 100; }}
-    if blink_delay > 2000 {{ blink_delay = 2000; }}
-
-    println!("Latent mapping -> Pin Choice Index: {{}}, Delay: {{}}ms", pin_choice, blink_delay);
+    // Machine-parseable line for serial monitors / observer boards
+    println!("TC_BEHAVIOR {{{{\\"pin_index\\":{pin_index},\\"period_ms\\":{period_ms}}}}}");
 
     // Output::new in esp-hal 1.1.1 internally type-erases the pin,
     // so all match arms unify to the same Output<'static> type.
     use esp_hal::gpio::{{Level, Output, OutputConfig}};
 
-    let mut dynamic_pin: Output<'static> = match pin_choice {{
-        0 => Output::new(peripherals.GPIO2, Level::Low, OutputConfig::default()),
-        1 => Output::new(peripherals.GPIO4, Level::Low, OutputConfig::default()),
-        2 => Output::new(peripherals.GPIO8, Level::Low, OutputConfig::default()),
-        3 => Output::new(peripherals.GPIO12, Level::Low, OutputConfig::default()),
-        _ => Output::new(peripherals.GPIO13, Level::Low, OutputConfig::default()),
+    let mut dynamic_pin: Output<'static> = match pin_index {{
+{match_arms}
+        _ => Output::new(peripherals.{last_pin}, Level::Low, OutputConfig::default()),
     }};
 
     loop {{
-        println!("Executing collapsed latent behavior on pin index {{}}...", pin_choice);
+        println!("TC_TICK pin_index={{}} period_ms={{}}", pin_index, period_ms);
         dynamic_pin.set_high();
-        delay.delay_millis(blink_delay);
+        delay.delay_millis({half_period});
         dynamic_pin.set_low();
-        delay.delay_millis(blink_delay);
+        delay.delay_millis({half_period});
     }}
 }}
 """

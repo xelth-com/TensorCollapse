@@ -23,6 +23,12 @@ env["TC_BIND_ADDR"] = "127.0.0.1:3099"
 env["TC_MOCK_FINGERPRINT"] = "1"
 env["TC_ADMIN_TOKEN"] = "hunter2"
 env["TC_ESPTOOL_BIN"] = "esptool"  # Windows installs as `esptool.exe`, not `esptool.py`
+# Keep run workspaces so promote_success.py can harvest the winning composite.
+# Trainers (train_rlhf.py / train_ab.py) sweep stale ones each iteration.
+env["TC_KEEP_WORKSPACE"] = "1"
+# Prefer local embeddings from the daemon (graceful fallback to Jina/hash if
+# sentence-transformers is not installed).
+env["TC_EMBED_URL"] = "http://127.0.0.1:8000/embed"
 subprocess.Popen(
     ["cmd", "/k", "title Rust Orchestrator && echo Starting Axum Server... && cargo run"],
     env=env,

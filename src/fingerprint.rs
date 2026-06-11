@@ -70,8 +70,59 @@ pub async fn generate_fingerprint(bin_path: &str, client: &reqwest::Client) -> R
     Ok(Fingerprint { trace, embedding })
 }
 
-/// Converts text into a semantic vector using Jina Embeddings API.
+/// Requests an embedding from a local service (e.g. the Hyperdecoder daemon's
+/// /embed endpoint backed by sentence-transformers). Used when TC_EMBED_URL is set.
+async fn embed_text_local(url: &str, text: &str, client: &reqwest::Client) -> Result<Vec<f32>, String> {
+    let max_len = 8000;
+    let safe_text: String = text.chars().take(max_len).collect();
+
+    let res = client
+        .post(url)
+        .timeout(Duration::from_secs(30))
+        .json(&json!({ "text": safe_text }))
+        .send()
+        .await
+        .map_err(|e| format!("Local embed request failed: {}", e))?;
+
+    if !res.status().is_success() {
+        return Err(format!("Local embed service returned {}", res.status()));
+    }
+
+    let json_body: serde_json::Value = res
+        .json()
+        .await
+        .map_err(|e| format!("Local embed JSON parse error: {}", e))?;
+
+    let vector: Vec<f32> = json_body["embedding"]
+        .as_array()
+        .ok_or("Local embed response has no 'embedding' array")?
+        .iter()
+        .filter_map(|v| v.as_f64().map(|f| f as f32))
+        .collect();
+
+    if vector.is_empty() {
+        return Err("Local embedding vector is empty".to_string());
+    }
+    Ok(vector)
+}
+
+/// Converts text into a semantic vector.
+/// Priority: local service (TC_EMBED_URL) -> Jina API (JINA_API_KEY) -> hash fallback.
 pub async fn embed_text(text: &str, client: &reqwest::Client) -> Result<Vec<f32>, String> {
+    if let Ok(url) = env::var("TC_EMBED_URL") {
+        if !url.is_empty() {
+            match embed_text_local(&url, text, client).await {
+                Ok(v) => {
+                    info!("Embedding served by local service at {}", url);
+                    return Ok(v);
+                }
+                Err(e) => {
+                    warn!("Local embedding service failed ({}). Falling back to Jina/hash.", e);
+                }
+            }
+        }
+    }
+
     let api_key = match env::var("JINA_API_KEY") {
         Ok(key) => key,
         Err(_) => {
