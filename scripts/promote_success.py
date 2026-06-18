@@ -36,12 +36,32 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import es_lib
+import behavior
 from safetensors.torch import load_file, save_file
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VAULT_DIR = os.environ.get("TC_VAULT_DIR", os.path.join(REPO_ROOT, "tensor_cloud", "skills"))
 RUNS_DIR = os.path.join(os.path.dirname(os.path.abspath(VAULT_DIR)), "runs")
 LAST_RUN_PATH = os.path.join(os.path.dirname(os.path.abspath(VAULT_DIR)), "last_run.json")
+
+
+def parse_schema_from_mlir(mlir_path):
+    """Extracts the TC_BEHAVIOR schema from a kept workspace's Behavioral IR."""
+    try:
+        with open(mlir_path) as f:
+            content = f.read()
+    except OSError:
+        return None
+    m = re.search(r'//\s*TC_BEHAVIOR:\s*(\{.*\})', content)
+    if not m:
+        return None
+    try:
+        bj = json.loads(m.group(1))
+        return {"schema_version": bj.get("schema_version", 1),
+                "pin_index": int(bj["pin_index"]),
+                "period_ms": int(bj["period_ms"])}
+    except (json.JSONDecodeError, KeyError, ValueError):
+        return None
 
 
 def toml_escape(s):
@@ -101,18 +121,28 @@ def main():
     if args.no_skill:
         return
 
-    # --- 2. Recover the winning composite + fingerprint ----------------------
+    # --- 2. Recover the winning composite + SCHEMA + fingerprint -------------
+    # The SCHEMA is the durable ground truth (Consilium R1c): latent snapshots
+    # are keyed to whatever decoder produced them and go stale when it changes.
+    # The schema (pin, period, ...) is what the silicon actually did.
     run_id, workspace = resolve_run(args.run_id)
     composite = None
     embedding = None
+    schema = None
     if workspace:
         comp_path = os.path.join(workspace, "composite_output.safetensors")
         trace_path = os.path.join(workspace, "verification_trace.json")
+        mlir_path = os.path.join(workspace, "behavioral_ir.mlir")
         if os.path.exists(comp_path):
             comp_tensors = load_file(comp_path)
             composite = comp_tensors.get(es_lib.LATENT_KEY,
                                          next(iter(comp_tensors.values()))).clone()
             print(f"[+] Winning composite recovered from run {run_id}.")
+        if os.path.exists(mlir_path):
+            schema = parse_schema_from_mlir(mlir_path)
+            if schema:
+                print(f"[+] Behavior schema recovered: pin={schema['pin_index']}, "
+                      f"period={schema['period_ms']}ms")
         if os.path.exists(trace_path):
             try:
                 with open(trace_path) as f:
@@ -125,6 +155,13 @@ def main():
         print("[!] Falling back to the base candidate as the skill snapshot (approximation).")
         composite = tensors[es_lib.LATENT_KEY].clone()
 
+    if schema is None:
+        # Derive the schema from the composite via the designed decoder so the
+        # vault always carries a schema, even if the MLIR is missing.
+        schema, _ = behavior.designed_decode(composite)
+        print(f"[!] Schema not in workspace; derived from composite (designed decode): "
+              f"pin={schema['pin_index']}, period={schema['period_ms']}ms")
+
     # --- 3. Persist the skill -------------------------------------------------
     name = args.name or f"rlhf_win_g{generation}"
     if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
@@ -133,6 +170,10 @@ def main():
     skill_dir = os.path.join(VAULT_DIR, name)
     os.makedirs(skill_dir, exist_ok=True)
 
+    # PRIMARY: the schema — durable, decoder-independent ground truth.
+    with open(os.path.join(skill_dir, "schema.json"), "w") as f:
+        json.dump(behavior.behavior_json(schema), f, indent=2)
+    # SECONDARY: latent snapshot + task delta (valid only for the current decoder).
     save_file({es_lib.LATENT_KEY: composite.contiguous()},
               os.path.join(skill_dir, "latent.safetensors"))
     delta = (composite.reshape(mean.shape) - mean).contiguous()
@@ -141,8 +182,9 @@ def main():
                    target_isa="rv32imac", peripheral_deps=["gpio"])
 
     print(f"[+] Skill '{name}' saved to vault:")
-    print(f"      latent.safetensors  (absolute snapshot, |z| max={composite.abs().max().item():.4f})")
-    print(f"      delta.safetensors   (task vector vs current mean)")
+    print(f"      schema.json         (PRIMARY: pin={schema['pin_index']}, period={schema['period_ms']}ms)")
+    print(f"      latent.safetensors  (secondary snapshot, |z| max={composite.abs().max().item():.4f})")
+    print(f"      delta.safetensors   (secondary task vector vs current mean)")
     print(f"      manifest.toml       (embedding: {'yes' if embedding else 'none'})")
 
     # --- 4. Consume the workspace ---------------------------------------------
