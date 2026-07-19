@@ -21,3 +21,5 @@ docs/hw/**/*.dxf
 # Cargo build artifacts inside board firmware crates
 firmware/boards/**/target/
 firmware/boards/**/Cargo.lock
+firmware/boards/**/build/
+firmware/boards/**/sdkconfig

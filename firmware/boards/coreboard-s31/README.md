@@ -16,7 +16,7 @@ within tolerance, behavior is path-independent — свобода выбора �
 | Path | Folder | Toolchain | Status 2026-07-19 | Run |
 |---|---|---|---|---|
 | A: esp-hal (Rust) | `path-a-esp-hal/` | esp-hal (no S31 target yet) | **blocked**, drop-in ready | `--label esp-hal` |
-| B: ESP-IDF (C) | `path-b-esp-idf/` | ESP-IDF master, `idf.py set-target esp32s31 && idf.py build` | code ready, needs ESP-IDF install | `--label esp-idf` |
+| B: ESP-IDF (C) | `path-b-esp-idf/` | ESP-IDF master, `idf.py --preview set-target esp32s31 && idf.py --preview build` (`--preview` обязателен — без него молчаливый откат на esp32/Xtensa) | **built 2026-07-20** (`build/coreboard_bringup.bin`, 162 KB) | `--label esp-idf` |
 | C: micro-HAL (Rust, raw regs) | `path-c-micro-hal/` | none — `cargo build --release` + esptool | **compiles today** (RISC-V ELF, entry 0x2F010000, ~14 KB) | `--ram --label micro-hal` |
 
 Path C is pure ISA + register table (from ESP-IDF master soc headers = de-facto TRM):
@@ -31,8 +31,10 @@ no bootloader, no flash wear, no vendor toolchain.
 2. **Loopback** per path (jumper GPIO2→GPIO3 on J2):
    - C: `esptool --chip esp32s31 elf2image --version 3 -o bringup.bin <elf>` then
      `python scripts/bring_up_coreboard.py --port COMx --ram --bin bringup.bin --label micro-hal`
-   - B: `python scripts/bring_up_coreboard.py --port COMx --bin path-b-esp-idf/build/coreboard_bringup.bin --label esp-idf`
-     (check offset in build/flash_args → `TC_FLASH_OFFSET`)
+   - B: FIRST flash of a fresh board must deliver all three images (from `path-b-esp-idf/`):
+     `python -m esptool --chip esp32s31 -b 460800 --before default-reset --after hard-reset --no-stub write-flash "@build/flash_args"`
+     (S31 map: bootloader @0x2000, partition table @0x8000, app @0x10000; note `--no-stub`).
+     Re-flashing just the app afterwards: `python scripts/bring_up_coreboard.py --port COMx --bin path-b-esp-idf/build/coreboard_bringup.bin --label esp-idf`
    - A: when esp-hal lands (see `path-a-esp-hal/README.md`)
    → `COREBOARD_BRINGUP_OK`, report JSON carries `lowering_path`.
 3. **Ethernet gateway MVP** (later): ESP-IDF ≥6.1 RGMII, one telemetry line into `tc_server`.

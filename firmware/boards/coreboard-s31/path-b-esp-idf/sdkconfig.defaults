@@ -1,0 +1,6 @@
+# Windows MAX_PATH workaround: with -fno-rtti GCC selects the .../no-rtti
+# multilib include dir, whose UNNORMALIZED path (bin/../lib/gcc/../../../..)
+# exceeds 260 chars -> "bits/c++config.h: No such file". Enabling RTTI keeps
+# the shorter multilib path and costs only a few KB in a bring-up image.
+# (Verified 2026-07-20: same compile passes with a normalized -I path.)
+CONFIG_COMPILER_CXX_RTTI=y

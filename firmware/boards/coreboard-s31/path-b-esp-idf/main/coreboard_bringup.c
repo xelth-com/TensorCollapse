@@ -6,8 +6,9 @@
  * GPIO3 through a jumper, print TC_EXPECT once and TCOBS every 4 cycles.
  * Verdict: python scripts/bring_up_coreboard.py --port COMx --label esp-idf
  *
- * Build (ESP-IDF master required for esp32s31):
- *   idf.py set-target esp32s31 && idf.py build
+ * Build (ESP-IDF master required; esp32s31 is a PREVIEW target — the
+ * --preview flag is mandatory, otherwise IDF silently falls back to esp32):
+ *   idf.py --preview set-target esp32s31 && idf.py --preview build
  *   image: build/coreboard_bringup.bin  (flash offset per build/flash_args)
  */
 
