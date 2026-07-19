@@ -9,3 +9,11 @@
 # Python bytecode cache
 __pycache__/
 *.pyc
+
+# Server logs
+tc_server*.log
+*.err.log
+
+# Downloaded vendor hardware docs (re-fetch via docs/hw/*/MANIFEST.md)
+docs/hw/**/*.pdf
+docs/hw/**/*.dxf

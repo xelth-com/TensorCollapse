@@ -18,12 +18,11 @@
 //! crate (same toolchain compile_backend.py already uses). Copy over src/main.rs
 //! and `cargo build --release`, then flash with esptool at 0x10000.
 //!
-//! VERIFICATION STATUS: the init / Delay / Output / println / esp_app_desc
-//! patterns are the ones compile_backend.py already compiles cleanly on
-//! esp-hal 1.1.1. The Input / InputConfig / Pull and esp_hal::time::Instant
-//! APIs are written to the esp-hal 1.x surface but were NOT compile-checked
-//! here (no hardware in this session). If an API name differs in your exact
-//! esp-hal patch, adjust the call — the MEASUREMENT LOGIC is API-independent.
+//! VERIFICATION STATUS (2026-07-07): compiles clean against esp-hal 1.1.1
+//! (esp32c5-seed-testbed toolchain, riscv32imac-unknown-none-elf) and packages
+//! via `espflash save-image`. NOT yet run on silicon — flash + jumper
+//! GPIO4->GPIO5 pending. One-command bring-up:
+//!   python scripts/bring_up_observer.py --port COM6 [--build]
 
 use esp_backtrace as _;
 use esp_hal::gpio::{Input, InputConfig, Level, Output, OutputConfig, Pull};
