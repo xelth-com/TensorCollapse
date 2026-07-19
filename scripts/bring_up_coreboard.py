@@ -98,17 +98,30 @@ def probe(port):
     return False
 
 
-def flash(port, bin_path):
-    esptool_bin = os.environ.get("TC_ESPTOOL_BIN", "esptool")
+def flash_cmds(port, bin_path, ram=False, esptool_bin=None):
+    """Flash (or load-to-RAM) invocations, esptool v5 spelling first."""
+    esptool_bin = esptool_bin or os.environ.get("TC_ESPTOOL_BIN", "esptool")
     offset = os.environ.get("TC_FLASH_OFFSET", "0x10000")
-    for write_cmd in ("write-flash", "write_flash"):  # v5 spelling first
-        cmd = [esptool_bin, "--chip", DEFAULT_CHIP, "--port", port, write_cmd, offset, bin_path]
+    if ram:
+        # Path C: execute straight from SRAM — no bootloader, no flash wear.
+        return [
+            [esptool_bin, "--chip", DEFAULT_CHIP, "--port", port, "load-ram", bin_path],
+            [esptool_bin, "--chip", DEFAULT_CHIP, "--port", port, "load_ram", bin_path],
+        ]
+    return [
+        [esptool_bin, "--chip", DEFAULT_CHIP, "--port", port, "write-flash", offset, bin_path],
+        [esptool_bin, "--chip", DEFAULT_CHIP, "--port", port, "write_flash", offset, bin_path],
+    ]
+
+
+def flash(port, bin_path, ram=False):
+    for cmd in flash_cmds(port, bin_path, ram=ram):
         print(f"[*] {' '.join(cmd)}")
         res = subprocess.run(cmd, timeout=120)
         if res.returncode == 0:
-            print("[+] Flashed; board resets into the bring-up loop.")
+            print("[+] Image delivered; board runs the bring-up loop.")
             return
-    sys.exit(f"[-] esptool flash failed on {port}.")
+    sys.exit(f"[-] esptool {'load_ram' if ram else 'flash'} failed on {port}.")
 
 
 def selftest():
@@ -121,13 +134,18 @@ def selftest():
     assert parse_probe_output("Chip is ESP32-C5 (revision v1.0)") == "ESP32-C5"
     assert parse_probe_output("A fatal error occurred") is None
 
+    fc = flash_cmds("COMX", "fw.bin", ram=False, esptool_bin="esptool")
+    assert fc[0][-3] == "write-flash" and fc[1][-3] == "write_flash", fc
+    rc = flash_cmds("COMX", "fw.bin", ram=True, esptool_bin="esptool")
+    assert rc[0][-2] == "load-ram" and rc[1][-2] == "load_ram", rc
+
     # Loopback stage reuses the observer protocol end-to-end.
     e = parse_tc_expect_line('TC_EXPECT {"period_ms":500,"duty_pct":50}')
     ok, rep = verdict(e, [{"period_us": 500120, "period_ms": 500, "duty_pct": 50, "cycles": 4}] * 3)
     assert ok, rep
     ok, rep = verdict(e, [])
     assert not ok and rep["status"] == "no_tcobs", rep
-    print("COREBOARD_SELFTEST_OK: probe cmds, chip parse, observer-verdict reuse all pass.")
+    print("COREBOARD_SELFTEST_OK: probe cmds, chip parse, flash/ram cmds, verdict reuse all pass.")
 
 
 def main():
@@ -137,6 +155,8 @@ def main():
     parser.add_argument("--seconds", type=int, default=15)
     parser.add_argument("--tolerance-pct", type=float, default=0.1)
     parser.add_argument("--bin", default=os.path.join(BUILD_DIR, BIN_NAME))
+    parser.add_argument("--ram", action="store_true", help="esptool load_ram instead of write_flash (path C)")
+    parser.add_argument("--label", default=None, help="lowering path tag for the report (esp-hal/esp-idf/micro-hal)")
     parser.add_argument("--no-flash", action="store_true", help="only listen and judge")
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args()
@@ -150,10 +170,10 @@ def main():
     if not args.no_flash:
         if not os.path.exists(args.bin):
             sys.exit(
-                f"[-] {args.bin} not found. No esp-hal esp32s31 target exists yet — "
-                "run --probe for the toolchain gate, or point --bin at an ESP-IDF image."
+                f"[-] {args.bin} not found. Build one of the three lowering paths "
+                "(see firmware/boards/coreboard-s31/README.md) or run --probe."
             )
-        flash(args.port, args.bin)
+        flash(args.port, args.bin, ram=args.ram)
 
     print(f"[*] Listening on {args.port} for {args.seconds}s ...")
     expect, samples = measure(args.port, args.seconds)
@@ -162,6 +182,8 @@ def main():
         print("[-] TC_EXPECT not seen (boot banner missed?); using defaults 500ms/50%.")
 
     ok, report = verdict(expect, samples, tolerance_pct=args.tolerance_pct)
+    if args.label:
+        report["lowering_path"] = args.label
     print(json.dumps(report, indent=2))
     if report.get("status") == "no_tcobs":
         print("[-] Firmware alive but measures nothing: place a jumper GPIO2 -> GPIO3 on J2.")

@@ -1,24 +1,45 @@
-# ESP32-S31-Function-CoreBoard-1 — Gateway (first S31 bring-up)
+# ESP32-S31-Function-CoreBoard-1 — Gateway + Path-Independence Experiment
 
 The board with the Gigabit Ethernet RJ45 (YT8531DC PHY) and the 40-pin J2 GPIO header.
-It carries the same ESP32-S31-WROOM-3 module as the Korvo and the 3 bare modules, so
-passing bring-up here validates the toolchain for the whole S31 fleet.
+Same ESP32-S31-WROOM-3 module as the Korvo and the 3 bare modules: one green probe
+clears the toolchain for the whole S31 fleet.
+
+## The experiment: one schema, three lowerings
+
+The collapse pipeline's real representation is the behavior schema, not any particular
+codegen. To *prove* the lowering is interchangeable, the identical schema
+(`{"period_ms":500,"duty_pct":50}`, jumper **GPIO2 → GPIO3**, TC_EXPECT/TCOBS protocol)
+is implemented three independent ways. If all three produce the same TCOBS statistics
+within tolerance, behavior is path-independent — свобода выбора бэкенда доказана, а не
+предположена. Any divergence is itself data (e.g. path C's clock-guess error).
+
+| Path | Folder | Toolchain | Status 2026-07-19 | Run |
+|---|---|---|---|---|
+| A: esp-hal (Rust) | `path-a-esp-hal/` | esp-hal (no S31 target yet) | **blocked**, drop-in ready | `--label esp-hal` |
+| B: ESP-IDF (C) | `path-b-esp-idf/` | ESP-IDF master, `idf.py set-target esp32s31 && idf.py build` | code ready, needs ESP-IDF install | `--label esp-idf` |
+| C: micro-HAL (Rust, raw regs) | `path-c-micro-hal/` | none — `cargo build --release` + esptool | **compiles today** (RISC-V ELF, entry 0x2F010000, ~14 KB) | `--ram --label micro-hal` |
+
+Path C is pure ISA + register table (from ESP-IDF master soc headers = de-facto TRM):
+timing via the RISC-V `rdcycle` CSR, image executed from SRAM via `esptool load_ram` —
+no bootloader, no flash wear, no vendor toolchain.
 
 ## Bring-up stages (`scripts/bring_up_coreboard.py`)
 
-1. **Probe** (no firmware needed): `python scripts/bring_up_coreboard.py --probe --port COMx`
-   — esptool chip detection over the Type-C→UART port (CP2102N bridge, auto-program via
-   DTR/RTS→EN+GPIO61). PASS = esptool identifies an ESP32-S31. This is the real toolchain
-   gate: our esptool pin (`>=4.8`) predates the chip; upgrade to latest if the probe fails.
-2. **Loopback**: jumper **GPIO2 → GPIO3** on J2, flash `main.rs` (needs an esp-hal esp32s31
-   target — not released as of 2026-07-19; ESP-IDF blink is the fallback flash test), then
-   `python scripts/bring_up_coreboard.py --port COMx` → expect `COREBOARD_BRINGUP_OK`.
-3. **Ethernet** (gateway MVP, later): ESP-IDF ≥6.1 RGMII, deliver one telemetry line to
-   `tc_server` over TCP.
+1. **Probe** (no firmware): `python scripts/bring_up_coreboard.py --probe --port COMx`
+   → `S31_PROBE_OK`. Talks to the factory ROM loader via the Type-C→UART port (CP2102N,
+   auto-program DTR/RTS→EN+GPIO61). Upgrade esptool first: `pip install -U esptool`.
+2. **Loopback** per path (jumper GPIO2→GPIO3 on J2):
+   - C: `esptool --chip esp32s31 elf2image --version 3 -o bringup.bin <elf>` then
+     `python scripts/bring_up_coreboard.py --port COMx --ram --bin bringup.bin --label micro-hal`
+   - B: `python scripts/bring_up_coreboard.py --port COMx --bin path-b-esp-idf/build/coreboard_bringup.bin --label esp-idf`
+     (check offset in build/flash_args → `TC_FLASH_OFFSET`)
+   - A: when esp-hal lands (see `path-a-esp-hal/README.md`)
+   → `COREBOARD_BRINGUP_OK`, report JSON carries `lowering_path`.
+3. **Ethernet gateway MVP** (later): ESP-IDF ≥6.1 RGMII, one telemetry line into `tc_server`.
 
 ## Pin facts (schematic p.1–3)
 
-- J2 exposes GPIO 0–4, 20–25, 35–49, 58–61. Free & used for loopback: **GPIO2, GPIO3**.
-- Reserved: 58/59 UART0, 60 RGB LED, 61 BOOT, 20–25 SD, 33/34 USB1.1, upper IOs = RGMII + I2S/I2C codec.
-- Download mode manually: hold BOOT + press RESET. Flash offset unverified — script env
-  `TC_FLASH_OFFSET` (default 0x10000), check against the ESP-IDF partition table on first flash.
+- J2 exposes GPIO 0–4, 20–25, 35–49, 58–61; loopback pair GPIO2→GPIO3 is free.
+- Reserved: 58/59 UART0, 60 RGB LED, 61 BOOT, 20–25 SD, 33/34 USB1.1, upper IOs RGMII + codec.
+- Manual download mode: hold BOOT + press RESET. Flash offset unverified (default 0x10000,
+  env `TC_FLASH_OFFSET`).

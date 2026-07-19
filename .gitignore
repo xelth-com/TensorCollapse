@@ -17,3 +17,7 @@ tc_server*.log
 # Downloaded vendor hardware docs (re-fetch via docs/hw/*/MANIFEST.md)
 docs/hw/**/*.pdf
 docs/hw/**/*.dxf
+
+# Cargo build artifacts inside board firmware crates
+firmware/boards/**/target/
+firmware/boards/**/Cargo.lock
