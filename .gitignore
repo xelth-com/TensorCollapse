@@ -23,3 +23,4 @@ firmware/boards/**/target/
 firmware/boards/**/Cargo.lock
 firmware/boards/**/build/
 firmware/boards/**/sdkconfig
+firmware/boards/**/bringup.bin

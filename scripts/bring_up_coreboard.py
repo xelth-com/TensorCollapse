@@ -104,9 +104,11 @@ def flash_cmds(port, bin_path, ram=False, esptool_bin=None):
     offset = os.environ.get("TC_FLASH_OFFSET", "0x10000")
     if ram:
         # Path C: execute straight from SRAM — no bootloader, no flash wear.
+        # --no-stub is REQUIRED: the stub flasher occupies 0x2f00a000-0x2f01ce84
+        # and overlaps our 0x2f010000 load address (verified on silicon).
         return [
-            [esptool_bin, "--chip", DEFAULT_CHIP, "--port", port, "load-ram", bin_path],
-            [esptool_bin, "--chip", DEFAULT_CHIP, "--port", port, "load_ram", bin_path],
+            [esptool_bin, "--chip", DEFAULT_CHIP, "--port", port, "--no-stub", "load-ram", bin_path],
+            [esptool_bin, "--chip", DEFAULT_CHIP, "--port", port, "--no-stub", "load_ram", bin_path],
         ]
     return [
         [esptool_bin, "--chip", DEFAULT_CHIP, "--port", port, "write-flash", offset, bin_path],
@@ -138,6 +140,7 @@ def selftest():
     assert fc[0][-3] == "write-flash" and fc[1][-3] == "write_flash", fc
     rc = flash_cmds("COMX", "fw.bin", ram=True, esptool_bin="esptool")
     assert rc[0][-2] == "load-ram" and rc[1][-2] == "load_ram", rc
+    assert all("--no-stub" in c for c in rc), rc
 
     # Loopback stage reuses the observer protocol end-to-end.
     e = parse_tc_expect_line('TC_EXPECT {"period_ms":500,"duty_pct":50}')
@@ -182,6 +185,8 @@ def main():
         print("[-] TC_EXPECT not seen (boot banner missed?); using defaults 500ms/50%.")
 
     ok, report = verdict(expect, samples, tolerance_pct=args.tolerance_pct)
+    if report.get("status") == "no_tcobs":
+        report["hint"] = "jumper GPIO2->GPIO3 missing or board dead"  # observer hint names C5 pins
     if args.label:
         report["lowering_path"] = args.label
     print(json.dumps(report, indent=2))

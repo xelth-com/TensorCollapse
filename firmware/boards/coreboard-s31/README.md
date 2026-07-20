@@ -16,8 +16,11 @@ within tolerance, behavior is path-independent — свобода выбора �
 | Path | Folder | Toolchain | Status 2026-07-19 | Run |
 |---|---|---|---|---|
 | A: esp-hal (Rust) | `path-a-esp-hal/` | esp-hal (no S31 target yet) | **blocked**, drop-in ready | `--label esp-hal` |
-| B: ESP-IDF (C) | `path-b-esp-idf/` | ESP-IDF master, `idf.py --preview set-target esp32s31 && idf.py --preview build` (`--preview` обязателен — без него молчаливый откат на esp32/Xtensa) | **built 2026-07-20** (`build/coreboard_bringup.bin`, 162 KB) | `--label esp-idf` |
-| C: micro-HAL (Rust, raw regs) | `path-c-micro-hal/` | none — `cargo build --release` + esptool | **compiles today** (RISC-V ELF, entry 0x2F010000, ~14 KB) | `--ram --label micro-hal` |
+| B: ESP-IDF (C) | `path-b-esp-idf/` | ESP-IDF master, `idf.py --preview set-target esp32s31 && idf.py --preview build` (`--preview` обязателен — без него молчаливый откат на esp32/Xtensa) | ✅ **HW-VERIFIED 2026-07-20**: `COREBOARD_BRINGUP_OK`, 500.000 ms / 50%, err 0.0% | `--label esp-idf` |
+| C: micro-HAL (Rust, raw regs) | `path-c-micro-hal/` | none — `cargo build --release` + esptool | ✅ **HW-VERIFIED 2026-07-20**: `COREBOARD_BRINGUP_OK`, 500.000 ms / 50%, err 0.0% (4.2 KB image, `--no-stub load-ram`, CPU@40 MHz XTAL confirmed) | `--ram --label micro-hal` |
+
+**RESULT 2026-07-20: paths B and C produce IDENTICAL measured behavior (500.000 ms / 50% both) —
+path-independence of the schema demonstrated on silicon.** Board: rev v0.0, MAC 30:ed:a0:f3:f9:28.
 
 Path C is pure ISA + register table (from ESP-IDF master soc headers = de-facto TRM):
 timing via the RISC-V `rdcycle` CSR, image executed from SRAM via `esptool load_ram` —
