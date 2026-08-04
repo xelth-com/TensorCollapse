@@ -1,0 +1,41 @@
+{
+  "artifact": "responder_l0",
+  "decoder": "tc-designed-rv32/1.0",
+  "schema": {
+    "schema": "TC_RESPONDER/1",
+    "protocol": "egym-openprotocol-thin",
+    "level": 0,
+    "uart": {
+      "baud": 19200,
+      "frame": "8N1"
+    },
+    "framing": {
+      "stx": 2,
+      "etx": 3,
+      "esc": 27,
+      "rx_cap": 4096,
+      "kept_fields": 4
+    },
+    "states": [
+      "id_input"
+    ],
+    "commands": {
+      "sR": "status"
+    }
+  },
+  "target": {
+    "name": "esp32s31-coreboard",
+    "load_addr": "0x2f010000",
+    "bss_addr": "0x2f020000",
+    "stack_top": "0x2f050000",
+    "uart_base": "0x2038a000",
+    "clkrst_uart0": "0x20587088",
+    "cycles_per_ms": "0x9c40",
+    "clkdiv_19200": "0x500823"
+  },
+  "flat_size": 808,
+  "image_size": 848,
+  "flat_sha256": "cdb9c8e99ff5af36a0cd4c69e430f883c78afab460b94e76286ce747c5154857",
+  "image_sha256": "cea641bf5b912e7a039320593ce1c5919508021c03a3f7acabd26b54faa657b5",
+  "toolchain": "python+rv32_emit (no GCC/LLVM/rustc)"
+}

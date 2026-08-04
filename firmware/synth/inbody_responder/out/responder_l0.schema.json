@@ -1,0 +1,22 @@
+{
+  "schema": "TC_RESPONDER/1",
+  "protocol": "egym-openprotocol-thin",
+  "level": 0,
+  "uart": {
+    "baud": 19200,
+    "frame": "8N1"
+  },
+  "framing": {
+    "stx": 2,
+    "etx": 3,
+    "esc": 27,
+    "rx_cap": 4096,
+    "kept_fields": 4
+  },
+  "states": [
+    "id_input"
+  ],
+  "commands": {
+    "sR": "status"
+  }
+}

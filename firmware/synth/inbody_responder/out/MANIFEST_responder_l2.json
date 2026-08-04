@@ -1,0 +1,65 @@
+{
+  "artifact": "responder_l2",
+  "decoder": "tc-designed-rv32/1.0",
+  "schema": {
+    "schema": "TC_RESPONDER/1",
+    "protocol": "egym-openprotocol-thin",
+    "level": 2,
+    "uart": {
+      "baud": 19200,
+      "frame": "8N1"
+    },
+    "framing": {
+      "stx": 2,
+      "etx": 3,
+      "esc": 27,
+      "rx_cap": 4096,
+      "kept_fields": 4
+    },
+    "states": [
+      "idle",
+      "id_input",
+      "measuring",
+      "result"
+    ],
+    "timers_ms": {
+      "idle_to_id_input": 1000,
+      "measure": 20000,
+      "result_timeout": 60000
+    },
+    "commands": {
+      "sR": "status",
+      "vU": "user_record"
+    },
+    "validation": {
+      "sex": [
+        "M",
+        "F"
+      ],
+      "height": [
+        50.0,
+        300.0
+      ],
+      "age": [
+        0.0,
+        150.0
+      ],
+      "id_max": 19
+    }
+  },
+  "target": {
+    "name": "esp32s31-coreboard",
+    "load_addr": "0x2f010000",
+    "bss_addr": "0x2f020000",
+    "stack_top": "0x2f050000",
+    "uart_base": "0x2038a000",
+    "clkrst_uart0": "0x20587088",
+    "cycles_per_ms": "0x9c40",
+    "clkdiv_19200": "0x500823"
+  },
+  "flat_size": 2164,
+  "image_size": 2208,
+  "flat_sha256": "d4bb4d08b31334cb63c5c6fd45f55b9a029585844fe24d1927fa463956ad0ddd",
+  "image_sha256": "d2042f5329f3747a2e2f48d7d4c7fe94d0d87619988be18c6cb0319dbdce039c",
+  "toolchain": "python+rv32_emit (no GCC/LLVM/rustc)"
+}

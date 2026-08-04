@@ -1,0 +1,30 @@
+{
+  "schema": "TC_RESPONDER/1",
+  "protocol": "egym-openprotocol-thin",
+  "level": 1,
+  "uart": {
+    "baud": 19200,
+    "frame": "8N1"
+  },
+  "framing": {
+    "stx": 2,
+    "etx": 3,
+    "esc": 27,
+    "rx_cap": 4096,
+    "kept_fields": 4
+  },
+  "states": [
+    "idle",
+    "id_input",
+    "measuring",
+    "result"
+  ],
+  "timers_ms": {
+    "idle_to_id_input": 1000,
+    "measure": 20000,
+    "result_timeout": 60000
+  },
+  "commands": {
+    "sR": "status"
+  }
+}

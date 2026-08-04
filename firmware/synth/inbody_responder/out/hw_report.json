@@ -1,0 +1,52 @@
+{
+  "verdict": "INBODY_SYNTH_HW_OK",
+  "port": "COM7",
+  "image": "firmware/synth/inbody_responder/out/responder_l3_bench.ram.bin",
+  "checks": [
+    {
+      "name": "1) sR poll reaches state '1'",
+      "ok": true
+    },
+    {
+      "name": "2) vU -> ACK 02 75 03",
+      "ok": true
+    },
+    {
+      "name": "3) sR poll -> '2' measuring",
+      "ok": true
+    },
+    {
+      "name": "4) polled to '3' (result ready), 2 polls",
+      "ok": true
+    },
+    {
+      "name": "5) vR field count == 765",
+      "ok": true
+    },
+    {
+      "name": "5) vR framing STX 'd' ... ETX",
+      "ok": true
+    },
+    {
+      "name": "6) post-result poll -> '1'",
+      "ok": true
+    },
+    {
+      "name": "7a) vU accepted again",
+      "ok": true
+    },
+    {
+      "name": "7b) vU in state 2 -> ZERO reply bytes",
+      "ok": true
+    },
+    {
+      "name": "garbage replies == oracle replies (3 bytes)",
+      "ok": true
+    },
+    {
+      "name": "alive after garbage (status reply)",
+      "ok": true
+    }
+  ],
+  "vr_bytes": 1769
+}

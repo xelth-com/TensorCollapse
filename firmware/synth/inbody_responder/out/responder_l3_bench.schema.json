@@ -1,0 +1,74 @@
+{
+  "schema": "TC_RESPONDER/1",
+  "protocol": "egym-openprotocol-thin",
+  "level": 3,
+  "uart": {
+    "baud": 19200,
+    "frame": "8N1"
+  },
+  "framing": {
+    "stx": 2,
+    "etx": 3,
+    "esc": 27,
+    "rx_cap": 4096,
+    "kept_fields": 4
+  },
+  "states": [
+    "idle",
+    "id_input",
+    "measuring",
+    "result"
+  ],
+  "timers_ms": {
+    "idle_to_id_input": 1000,
+    "measure": 2000,
+    "result_timeout": 60000
+  },
+  "commands": {
+    "sR": "status",
+    "vU": "user_record",
+    "vR": "result",
+    "vI": "id_only",
+    "lO": "ack",
+    "sK": "ack",
+    "kR": "weight",
+    "wR": "set_id",
+    "tR": "set_clock"
+  },
+  "validation": {
+    "sex": [
+      "M",
+      "F"
+    ],
+    "height": [
+      50.0,
+      300.0
+    ],
+    "age": [
+      0.0,
+      150.0
+    ],
+    "id_max": 19
+  },
+  "defaults": {
+    "sex": "M",
+    "height": 169.1,
+    "age": 43.0,
+    "vi_height": 170.0,
+    "vi_age": 30.0,
+    "weight_kg": 70.2
+  },
+  "rtc_boot": "2026-08-04T12:00:00",
+  "vr": {
+    "field_count": 765,
+    "dynamic_indices": {
+      "1": "id",
+      "2": "sex",
+      "3": "height",
+      "4": "age",
+      "6": "date",
+      "7": "time"
+    },
+    "table": "vr_table.json"
+  }
+}

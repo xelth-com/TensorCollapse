@@ -1,0 +1,323 @@
+2F010000                boot:
+2F010000  2F050137       lui sp, 0x2F050
+2F010004  2F0201B7       lui gp, 0x2F020
+2F010008  00018293       addi t0, gp, 0
+2F01000C  2F022337       lui t1, 0x2F022
+2F010010  10030313       addi t1, t1, 256
+2F010014                bz:
+2F010014  0002A023       sw zero, 0(t0)
+2F010018  00428293       addi t0, t0, 4
+2F01001C  FE62ECE3       bltu t0, t1, bz   ; -> 0x2F010014 (-8)
+2F010020  2038A237       lui tp, 0x2038A
+2F010024                u_drain1:
+2F010024  01C22283       lw t0, 28(tp)
+2F010028  0102D293       srli t0, t0, 16
+2F01002C  0FF2F293       andi t0, t0, 255
+2F010030  FE029AE3       bne t0, zero, u_drain1   ; -> 0x2F010024 (-12)
+2F010034                u_drain2:
+2F010034  09022283       lw t0, 144(tp)
+2F010038  0022F293       andi t0, t0, 2
+2F01003C  FE028CE3       beq t0, zero, u_drain2   ; -> 0x2F010034 (-8)
+2F010040  000022B7       lui t0, 0x2
+2F010044  F4028293       addi t0, t0, -192
+2F010048                u_settle:
+2F010048  FFF28293       addi t0, t0, -1
+2F01004C  FE029EE3       bne t0, zero, u_settle   ; -> 0x2F010048 (-4)
+2F010050  20587337       lui t1, 0x20587
+2F010054  08830313       addi t1, t1, 136
+2F010058  00032283       lw t0, 0(t1)
+2F01005C  F6000393       addi t2, zero, -160
+2F010060  09F00E13       addi t3, zero, 159
+2F010064  01C2F2B3       and t0, t0, t3
+2F010068  08300E13       addi t3, zero, 131
+2F01006C  01C2E2B3       or t0, t0, t3
+2F010070  00532023       sw t0, 0(t1)
+2F010074  005012B7       lui t0, 0x501
+2F010078  82328293       addi t0, t0, -2013
+2F01007C  00522A23       sw t0, 20(tp)
+2F010080  02022283       lw t0, 32(tp)
+2F010084  FFF61E37       lui t3, 0xFFF61
+2F010088  FC0E0E13       addi t3, t3, -64
+2F01008C  01C2F2B3       and t0, t0, t3
+2F010090  01C00E13       addi t3, zero, 28
+2F010094  01C2E2B3       or t0, t0, t3
+2F010098  02522023       sw t0, 32(tp)
+2F01009C  00100293       addi t0, zero, 1
+2F0100A0  08522C23       sw t0, 152(tp)
+2F0100A4                upd_baud:
+2F0100A4  09822283       lw t0, 152(tp)
+2F0100A8  0012F293       andi t0, t0, 1
+2F0100AC  FE029CE3       bne t0, zero, upd_baud   ; -> 0x2F0100A4 (-8)
+2F0100B0  02022303       lw t1, 32(tp)
+2F0100B4  004003B7       lui t2, 0x400
+2F0100B8  00736333       or t1, t1, t2
+2F0100BC  02622023       sw t1, 32(tp)
+2F0100C0  00100293       addi t0, zero, 1
+2F0100C4  08522C23       sw t0, 152(tp)
+2F0100C8                upd_fr0a:
+2F0100C8  09822283       lw t0, 152(tp)
+2F0100CC  0012F293       andi t0, t0, 1
+2F0100D0  FE029CE3       bne t0, zero, upd_fr0a   ; -> 0x2F0100C8 (-8)
+2F0100D4  02022303       lw t1, 32(tp)
+2F0100D8  FFC003B7       lui t2, 0xFFC00
+2F0100DC  FFF38393       addi t2, t2, -1
+2F0100E0  00737333       and t1, t1, t2
+2F0100E4  02622023       sw t1, 32(tp)
+2F0100E8  00100293       addi t0, zero, 1
+2F0100EC  08522C23       sw t0, 152(tp)
+2F0100F0                upd_fr0b:
+2F0100F0  09822283       lw t0, 152(tp)
+2F0100F4  0012F293       andi t0, t0, 1
+2F0100F8  FE029CE3       bne t0, zero, upd_fr0b   ; -> 0x2F0100F0 (-8)
+2F0100FC  02022303       lw t1, 32(tp)
+2F010100  008003B7       lui t2, 0x800
+2F010104  00736333       or t1, t1, t2
+2F010108  02622023       sw t1, 32(tp)
+2F01010C  00100293       addi t0, zero, 1
+2F010110  08522C23       sw t0, 152(tp)
+2F010114                upd_fr1a:
+2F010114  09822283       lw t0, 152(tp)
+2F010118  0012F293       andi t0, t0, 1
+2F01011C  FE029CE3       bne t0, zero, upd_fr1a   ; -> 0x2F010114 (-8)
+2F010120  02022303       lw t1, 32(tp)
+2F010124  FF8003B7       lui t2, 0xFF800
+2F010128  FFF38393       addi t2, t2, -1
+2F01012C  00737333       and t1, t1, t2
+2F010130  02622023       sw t1, 32(tp)
+2F010134  00100293       addi t0, zero, 1
+2F010138  08522C23       sw t0, 152(tp)
+2F01013C                upd_fr1b:
+2F01013C  09822283       lw t0, 152(tp)
+2F010140  0012F293       andi t0, t0, 1
+2F010144  FE029CE3       bne t0, zero, upd_fr1b   ; -> 0x2F01013C (-8)
+2F010148  000802B7       lui t0, 0x80
+2F01014C  FFF28293       addi t0, t0, -1
+2F010150  00522823       sw t0, 16(tp)
+2F010154  078000EF       jal ra, read_cyc64   ; -> 0x2F0101CC (+120)
+2F010158  00A1AC23       sw a0, 24(gp)
+2F01015C  00B1AE23       sw a1, 28(gp)
+2F010160  00000513       addi a0, zero, 0
+2F010164  0F4000EF       jal ra, goto_state   ; -> 0x2F010258 (+244)
+2F010168                mainloop:
+2F010168  078000EF       jal ra, tick_clock   ; -> 0x2F0101E0 (+120)
+2F01016C  0041A283       lw t0, 4(gp)
+2F010170  02028063       beq t0, zero, ml_rx   ; -> 0x2F010190 (+32)
+2F010174  0101A303       lw t1, 16(gp)
+2F010178  0081A383       lw t2, 8(gp)
+2F01017C  40730E33       sub t3, t1, t2
+2F010180  000E4863       blt t3, zero, ml_rx   ; -> 0x2F010190 (+16)
+2F010184  0001A223       sw zero, 4(gp)
+2F010188  00C1A503       lw a0, 12(gp)
+2F01018C  0CC000EF       jal ra, goto_state   ; -> 0x2F010258 (+204)
+2F010190                ml_rx:
+2F010190  138000EF       jal ra, drain_hw   ; -> 0x2F0102C8 (+312)
+2F010194                ml_ring:
+2F010194  0901A283       lw t0, 144(gp)
+2F010198  08C1A303       lw t1, 140(gp)
+2F01019C  FC6286E3       beq t0, t1, mainloop   ; -> 0x2F010168 (-52)
+2F0101A0  2F0203B7       lui t2, 0x2F020
+2F0101A4  10038393       addi t2, t2, 256   ; = 788660480 (0x2F020100)
+2F0101A8  005383B3       add t2, t2, t0
+2F0101AC  0003C503       lbu a0, 0(t2)
+2F0101B0  00128293       addi t0, t0, 1
+2F0101B4  00001E37       lui t3, 0x1
+2F0101B8  01C29463       bne t0, t3, ml_nw   ; -> 0x2F0101C0 (+8)
+2F0101BC  00000293       addi t0, zero, 0
+2F0101C0                ml_nw:
+2F0101C0  0851A823       sw t0, 144(gp)
+2F0101C4  1B4000EF       jal ra, framer_byte   ; -> 0x2F010378 (+436)
+2F0101C8  FCDFF06F       jal zero, ml_ring   ; -> 0x2F010194 (-52)
+2F0101CC                read_cyc64:
+2F0101CC                rc_retry:
+2F0101CC  C80025F3       csrrs a1, 0xC80, zero
+2F0101D0  C0002573       csrrs a0, 0xC00, zero
+2F0101D4  C80022F3       csrrs t0, 0xC80, zero
+2F0101D8  FE559AE3       bne a1, t0, rc_retry   ; -> 0x2F0101CC (-12)
+2F0101DC  00008067       jalr zero, 0(ra)
+2F0101E0                tick_clock:
+2F0101E0  FF010113       addi sp, sp, -16
+2F0101E4  00112623       sw ra, 12(sp)
+2F0101E8  FE5FF0EF       jal ra, read_cyc64   ; -> 0x2F0101CC (-28)
+2F0101EC  0181A283       lw t0, 24(gp)
+2F0101F0  405503B3       sub t2, a0, t0
+2F0101F4  00A1AC23       sw a0, 24(gp)
+2F0101F8  00B1AE23       sw a1, 28(gp)
+2F0101FC  0141AF03       lw t5, 20(gp)
+2F010200  007F0F33       add t5, t5, t2
+2F010204  02626FB7       lui t6, 0x2626
+2F010208  A00F8F93       addi t6, t6, -1536
+2F01020C  00000613       addi a2, zero, 0
+2F010210                tc_t1:
+2F010210  01FF6863       bltu t5, t6, tc_t2p   ; -> 0x2F010220 (+16)
+2F010214  41FF0F33       sub t5, t5, t6
+2F010218  3E860613       addi a2, a2, 1000
+2F01021C  FF5FF06F       jal zero, tc_t1   ; -> 0x2F010210 (-12)
+2F010220                tc_t2p:
+2F010220  0000AFB7       lui t6, 0xA
+2F010224  C40F8F93       addi t6, t6, -960
+2F010228                tc_t2:
+2F010228  01FF6863       bltu t5, t6, tc_done   ; -> 0x2F010238 (+16)
+2F01022C  41FF0F33       sub t5, t5, t6
+2F010230  00160613       addi a2, a2, 1
+2F010234  FF5FF06F       jal zero, tc_t2   ; -> 0x2F010228 (-12)
+2F010238                tc_done:
+2F010238  01E1AA23       sw t5, 20(gp)
+2F01023C  00060863       beq a2, zero, tc_ret   ; -> 0x2F01024C (+16)
+2F010240  0101A283       lw t0, 16(gp)
+2F010244  00C282B3       add t0, t0, a2
+2F010248  0051A823       sw t0, 16(gp)
+2F01024C                tc_ret:
+2F01024C  00C12083       lw ra, 12(sp)
+2F010250  01010113       addi sp, sp, 16
+2F010254  00008067       jalr zero, 0(ra)
+2F010258                goto_state:
+2F010258  00A1A023       sw a0, 0(gp)
+2F01025C  0001A223       sw zero, 4(gp)
+2F010260  00050C63       beq a0, zero, gs0   ; -> 0x2F010278 (+24)
+2F010264  00200293       addi t0, zero, 2
+2F010268  02550063       beq a0, t0, gs2   ; -> 0x2F010288 (+32)
+2F01026C  00300293       addi t0, zero, 3
+2F010270  02550863       beq a0, t0, gs3   ; -> 0x2F0102A0 (+48)
+2F010274  00008067       jalr zero, 0(ra)
+2F010278                gs0:
+2F010278  0101A303       lw t1, 16(gp)
+2F01027C  3E830313       addi t1, t1, 1000
+2F010280  00100393       addi t2, zero, 1
+2F010284  0300006F       jal zero, gs_set   ; -> 0x2F0102B4 (+48)
+2F010288                gs2:
+2F010288  0101A303       lw t1, 16(gp)
+2F01028C  00005E37       lui t3, 0x5
+2F010290  E20E0E13       addi t3, t3, -480
+2F010294  01C30333       add t1, t1, t3
+2F010298  00300393       addi t2, zero, 3
+2F01029C  0180006F       jal zero, gs_set   ; -> 0x2F0102B4 (+24)
+2F0102A0                gs3:
+2F0102A0  0101A303       lw t1, 16(gp)
+2F0102A4  0000FE37       lui t3, 0xF
+2F0102A8  A60E0E13       addi t3, t3, -1440
+2F0102AC  01C30333       add t1, t1, t3
+2F0102B0  00000393       addi t2, zero, 0
+2F0102B4                gs_set:
+2F0102B4  0061A423       sw t1, 8(gp)
+2F0102B8  0071A623       sw t2, 12(gp)
+2F0102BC  00100E13       addi t3, zero, 1
+2F0102C0  01C1A223       sw t3, 4(gp)
+2F0102C4  00008067       jalr zero, 0(ra)
+2F0102C8                drain_hw:
+2F0102C8  01C22283       lw t0, 28(tp)
+2F0102CC  0FF2F293       andi t0, t0, 255
+2F0102D0  04028263       beq t0, zero, dh_ret   ; -> 0x2F010314 (+68)
+2F0102D4  2F020EB7       lui t4, 0x2F020
+2F0102D8  100E8E93       addi t4, t4, 256   ; = 788660480 (0x2F020100)
+2F0102DC                dh_loop:
+2F0102DC  00022303       lw t1, 0(tp)
+2F0102E0  0FF37313       andi t1, t1, 255
+2F0102E4  08C1A383       lw t2, 140(gp)
+2F0102E8  0901AE03       lw t3, 144(gp)
+2F0102EC  00138F13       addi t5, t2, 1
+2F0102F0  00001FB7       lui t6, 0x1
+2F0102F4  01FF1463       bne t5, t6, dh_nw   ; -> 0x2F0102FC (+8)
+2F0102F8  00000F13       addi t5, zero, 0
+2F0102FC                dh_nw:
+2F0102FC  01CF0863       beq t5, t3, dh_full   ; -> 0x2F01030C (+16)
+2F010300  007E8FB3       add t6, t4, t2
+2F010304  006F8023       sb t1, 0(t6)
+2F010308  09E1A623       sw t5, 140(gp)
+2F01030C                dh_full:
+2F01030C  FFF28293       addi t0, t0, -1
+2F010310  FC0296E3       bne t0, zero, dh_loop   ; -> 0x2F0102DC (-52)
+2F010314                dh_ret:
+2F010314  00008067       jalr zero, 0(ra)
+2F010318                tx_byte:
+2F010318  FF010113       addi sp, sp, -16
+2F01031C  00112623       sw ra, 12(sp)
+2F010320                txb_spin:
+2F010320  01C22283       lw t0, 28(tp)
+2F010324  0102D293       srli t0, t0, 16
+2F010328  0FF2F293       andi t0, t0, 255
+2F01032C  07800313       addi t1, zero, 120
+2F010330  0062E663       bltu t0, t1, txb_ok   ; -> 0x2F01033C (+12)
+2F010334  F95FF0EF       jal ra, drain_hw   ; -> 0x2F0102C8 (-108)
+2F010338  FE9FF06F       jal zero, txb_spin   ; -> 0x2F010320 (-24)
+2F01033C                txb_ok:
+2F01033C  00C22023       sw a2, 0(tp)
+2F010340  00C12083       lw ra, 12(sp)
+2F010344  01010113       addi sp, sp, 16
+2F010348  00008067       jalr zero, 0(ra)
+2F01034C                tx_buf:
+2F01034C  FF010113       addi sp, sp, -16
+2F010350  00112623       sw ra, 12(sp)
+2F010354  00058C63       beq a1, zero, txf_done   ; -> 0x2F01036C (+24)
+2F010358                txf_loop:
+2F010358  00054603       lbu a2, 0(a0)
+2F01035C  FBDFF0EF       jal ra, tx_byte   ; -> 0x2F010318 (-68)
+2F010360  00150513       addi a0, a0, 1
+2F010364  FFF58593       addi a1, a1, -1
+2F010368  FE0598E3       bne a1, zero, txf_loop   ; -> 0x2F010358 (-16)
+2F01036C                txf_done:
+2F01036C  00C12083       lw ra, 12(sp)
+2F010370  01010113       addi sp, sp, 16
+2F010374  00008067       jalr zero, 0(ra)
+2F010378                framer_byte:
+2F010378  00200293       addi t0, zero, 2
+2F01037C  02550E63       beq a0, t0, fb_stx   ; -> 0x2F0103B8 (+60)
+2F010380  0601A303       lw t1, 96(gp)
+2F010384  02030863       beq t1, zero, fb_ret   ; -> 0x2F0103B4 (+48)
+2F010388  00300293       addi t0, zero, 3
+2F01038C  02550E63       beq a0, t0, fb_etx   ; -> 0x2F0103C8 (+60)
+2F010390  0641A383       lw t2, 100(gp)
+2F010394  00001E37       lui t3, 0x1
+2F010398  01C3FE63       bgeu t2, t3, fb_ret   ; -> 0x2F0103B4 (+28)
+2F01039C  2F021EB7       lui t4, 0x2F021
+2F0103A0  100E8E93       addi t4, t4, 256   ; = 788664576 (0x2F021100)
+2F0103A4  007E8EB3       add t4, t4, t2
+2F0103A8  00AE8023       sb a0, 0(t4)
+2F0103AC  00138393       addi t2, t2, 1
+2F0103B0  0671A223       sw t2, 100(gp)
+2F0103B4                fb_ret:
+2F0103B4  00008067       jalr zero, 0(ra)
+2F0103B8                fb_stx:
+2F0103B8  00100313       addi t1, zero, 1
+2F0103BC  0661A023       sw t1, 96(gp)
+2F0103C0  0601A223       sw zero, 100(gp)
+2F0103C4  00008067       jalr zero, 0(ra)
+2F0103C8                fb_etx:
+2F0103C8  FF010113       addi sp, sp, -16
+2F0103CC  00112623       sw ra, 12(sp)
+2F0103D0  018000EF       jal ra, deliver   ; -> 0x2F0103E8 (+24)
+2F0103D4  0601A023       sw zero, 96(gp)
+2F0103D8  0601A223       sw zero, 100(gp)
+2F0103DC  00C12083       lw ra, 12(sp)
+2F0103E0  01010113       addi sp, sp, 16
+2F0103E4  00008067       jalr zero, 0(ra)
+2F0103E8                deliver:
+2F0103E8  FF010113       addi sp, sp, -16
+2F0103EC  00112623       sw ra, 12(sp)
+2F0103F0  0641A283       lw t0, 100(gp)
+2F0103F4  04028C63       beq t0, zero, d_ret   ; -> 0x2F01044C (+88)
+2F0103F8  2F021337       lui t1, 0x2F021
+2F0103FC  10030313       addi t1, t1, 256   ; = 788664576 (0x2F021100)
+2F010400  00034383       lbu t2, 0(t1)
+2F010404  06300E13       addi t3, zero, 99
+2F010408  01C38463       beq t2, t3, h_sr   ; -> 0x2F010410 (+8)
+2F01040C  0400006F       jal zero, d_ret   ; -> 0x2F01044C (+64)
+2F010410                h_sr:
+2F010410  0001A283       lw t0, 0(gp)
+2F010414  03028293       addi t0, t0, 48
+2F010418  00200313       addi t1, zero, 2
+2F01041C  08618A23       sb t1, 148(gp)
+2F010420  06300313       addi t1, zero, 99
+2F010424  08618AA3       sb t1, 149(gp)
+2F010428  08518B23       sb t0, 150(gp)
+2F01042C  01B00313       addi t1, zero, 27
+2F010430  08618BA3       sb t1, 151(gp)
+2F010434  00300313       addi t1, zero, 3
+2F010438  08618C23       sb t1, 152(gp)
+2F01043C  09418513       addi a0, gp, 148
+2F010440  00500593       addi a1, zero, 5
+2F010444  F09FF0EF       jal ra, tx_buf   ; -> 0x2F01034C (-248)
+2F010448  0040006F       jal zero, d_ret   ; -> 0x2F01044C (+4)
+2F01044C                d_ret:
+2F01044C  00C12083       lw ra, 12(sp)
+2F010450  01010113       addi sp, sp, 16
+2F010454  00008067       jalr zero, 0(ra)

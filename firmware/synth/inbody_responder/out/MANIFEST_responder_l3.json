@@ -1,0 +1,93 @@
+{
+  "artifact": "responder_l3",
+  "decoder": "tc-designed-rv32/1.0",
+  "schema": {
+    "schema": "TC_RESPONDER/1",
+    "protocol": "egym-openprotocol-thin",
+    "level": 3,
+    "uart": {
+      "baud": 19200,
+      "frame": "8N1"
+    },
+    "framing": {
+      "stx": 2,
+      "etx": 3,
+      "esc": 27,
+      "rx_cap": 4096,
+      "kept_fields": 4
+    },
+    "states": [
+      "idle",
+      "id_input",
+      "measuring",
+      "result"
+    ],
+    "timers_ms": {
+      "idle_to_id_input": 1000,
+      "measure": 20000,
+      "result_timeout": 60000
+    },
+    "commands": {
+      "sR": "status",
+      "vU": "user_record",
+      "vR": "result",
+      "vI": "id_only",
+      "lO": "ack",
+      "sK": "ack",
+      "kR": "weight",
+      "wR": "set_id",
+      "tR": "set_clock"
+    },
+    "validation": {
+      "sex": [
+        "M",
+        "F"
+      ],
+      "height": [
+        50.0,
+        300.0
+      ],
+      "age": [
+        0.0,
+        150.0
+      ],
+      "id_max": 19
+    },
+    "defaults": {
+      "sex": "M",
+      "height": 169.1,
+      "age": 43.0,
+      "vi_height": 170.0,
+      "vi_age": 30.0,
+      "weight_kg": 70.2
+    },
+    "rtc_boot": "2026-08-04T12:00:00",
+    "vr": {
+      "field_count": 765,
+      "dynamic_indices": {
+        "1": "id",
+        "2": "sex",
+        "3": "height",
+        "4": "age",
+        "6": "date",
+        "7": "time"
+      },
+      "table": "vr_table.json"
+    }
+  },
+  "target": {
+    "name": "esp32s31-coreboard",
+    "load_addr": "0x2f010000",
+    "bss_addr": "0x2f020000",
+    "stack_top": "0x2f050000",
+    "uart_base": "0x2038a000",
+    "clkrst_uart0": "0x20587088",
+    "cycles_per_ms": "0x9c40",
+    "clkdiv_19200": "0x500823"
+  },
+  "flat_size": 6328,
+  "image_size": 6368,
+  "flat_sha256": "781ca32597d48ac52f6dc5f2bbf76999d777ca1e6fc6dad1649c577d0405b5c3",
+  "image_sha256": "0916654948392712a2dc689613bd9d6d61b5d98a771683c92a9e6d7636ddde6c",
+  "toolchain": "python+rv32_emit (no GCC/LLVM/rustc)"
+}

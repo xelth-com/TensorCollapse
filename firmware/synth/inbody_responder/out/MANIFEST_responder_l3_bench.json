@@ -1,0 +1,93 @@
+{
+  "artifact": "responder_l3_bench",
+  "decoder": "tc-designed-rv32/1.0",
+  "schema": {
+    "schema": "TC_RESPONDER/1",
+    "protocol": "egym-openprotocol-thin",
+    "level": 3,
+    "uart": {
+      "baud": 19200,
+      "frame": "8N1"
+    },
+    "framing": {
+      "stx": 2,
+      "etx": 3,
+      "esc": 27,
+      "rx_cap": 4096,
+      "kept_fields": 4
+    },
+    "states": [
+      "idle",
+      "id_input",
+      "measuring",
+      "result"
+    ],
+    "timers_ms": {
+      "idle_to_id_input": 1000,
+      "measure": 2000,
+      "result_timeout": 60000
+    },
+    "commands": {
+      "sR": "status",
+      "vU": "user_record",
+      "vR": "result",
+      "vI": "id_only",
+      "lO": "ack",
+      "sK": "ack",
+      "kR": "weight",
+      "wR": "set_id",
+      "tR": "set_clock"
+    },
+    "validation": {
+      "sex": [
+        "M",
+        "F"
+      ],
+      "height": [
+        50.0,
+        300.0
+      ],
+      "age": [
+        0.0,
+        150.0
+      ],
+      "id_max": 19
+    },
+    "defaults": {
+      "sex": "M",
+      "height": 169.1,
+      "age": 43.0,
+      "vi_height": 170.0,
+      "vi_age": 30.0,
+      "weight_kg": 70.2
+    },
+    "rtc_boot": "2026-08-04T12:00:00",
+    "vr": {
+      "field_count": 765,
+      "dynamic_indices": {
+        "1": "id",
+        "2": "sex",
+        "3": "height",
+        "4": "age",
+        "6": "date",
+        "7": "time"
+      },
+      "table": "vr_table.json"
+    }
+  },
+  "target": {
+    "name": "esp32s31-coreboard",
+    "load_addr": "0x2f010000",
+    "bss_addr": "0x2f020000",
+    "stack_top": "0x2f050000",
+    "uart_base": "0x2038a000",
+    "clkrst_uart0": "0x20587088",
+    "cycles_per_ms": "0x9c40",
+    "clkdiv_19200": "0x500823"
+  },
+  "flat_size": 6324,
+  "image_size": 6368,
+  "flat_sha256": "208ab64f2846cec08d6e139870410146d331eb93b43ab299103067a3a1518093",
+  "image_sha256": "a91b5425145390aeeb43890853ebaf870bad92f5cdf3011ad0d99d84a195d3dd",
+  "toolchain": "python+rv32_emit (no GCC/LLVM/rustc)"
+}

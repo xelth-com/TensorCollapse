@@ -26,6 +26,13 @@ Path C is pure ISA + register table (from ESP-IDF master soc headers = de-facto 
 timing via the RISC-V `rdcycle` CSR, image executed from SRAM via `esptool load_ram` —
 no bootloader, no flash wear, no vendor toolchain.
 
+**Path D (2026-08-05, different behavior domain): compiler-free synthesis.** The
+xelixir InBody OpenProtocol responder challenge — a byte-exact serial protocol state
+machine — lowered `TC_RESPONDER/1` schema → RV32I opcodes emitted directly from Python
+(`scripts/synth_inbody.py` + `rv32_emit.py`, zero GCC/LLVM/rustc), delivered over the
+same `load_ram` route on this board. HW-VERIFIED: `INBODY_SYNTH_HW_OK` 11/11 at
+19200 Bd on the CP2102N port. See `firmware/synth/inbody_responder/README.md`.
+
 ## Bring-up stages (`scripts/bring_up_coreboard.py`)
 
 1. **Probe** (no firmware): `python scripts/bring_up_coreboard.py --probe --port COMx`
@@ -41,6 +48,13 @@ no bootloader, no flash wear, no vendor toolchain.
    - A: when esp-hal lands (see `path-a-esp-hal/README.md`)
    → `COREBOARD_BRINGUP_OK`, report JSON carries `lowering_path`.
 3. **Ethernet gateway MVP** (later): ESP-IDF ≥6.1 RGMII, one telemetry line into `tc_server`.
+
+## Hardware mod on our unit (2026-07-20)
+
+J2 pins «2» and «3» are **permanently bridged** (bent together by the operator) — the
+self-loopback needs no jumper and unattended runs are possible. Constraint: any future
+firmware for THIS board must keep GPIO2=output, GPIO3=input (never drive both as
+opposing outputs). Stability: 12/12 samples at 500.000 ms / 50%, zero jitter.
 
 ## Pin facts (schematic p.1–3)
 
