@@ -1,0 +1,139 @@
+
+Discarded input sections
+
+ .data          0x0000000000000000        0x0 start.o
+ .bss           0x0000000000000000        0x0 start.o
+ .riscv.attributes
+                0x0000000000000000       0x4b start.o
+ .data          0x0000000000000000        0x0 payload_ring.o
+ .comment       0x0000000000000000       0x2e payload_ring.o
+ .note.GNU-stack
+                0x0000000000000000        0x0 payload_ring.o
+ .riscv.attributes
+                0x0000000000000000       0x4d payload_ring.o
+
+Memory Configuration
+
+Name             Origin             Length             Attributes
+*default*        0x0000000000000000 0xffffffffffffffff
+
+Linker script and memory map
+
+                0x0000000078000000                _rt_base = 0x78000000
+                0x0000000078200000                _rt_limit = 0x78200000
+                0x0000000000008000                _stack_size = 0x8000
+                0x0000000078200000                _stack_top = _rt_limit
+                0x00000000781f8000                _stack_bottom = (_rt_limit - _stack_size)
+                0x0000000078000000                . = _rt_base
+
+.text.init      0x0000000078000000       0xa8
+ *(.text.init)
+ .text.init     0x0000000078000000       0xa8 start.o
+                0x0000000078000000                _start
+
+.text           0x00000000780000c0     0x2ee8
+ *(.text .text.*)
+ .text          0x00000000780000c0       0x80 start.o
+                0x00000000780000c0                _trap_entry
+                0x0000000078000120                th_cache_publish
+                0x0000000078000132                th_read_plic_base
+                0x0000000078000134                _plic_base_probe_insn
+ .text          0x0000000078000140     0x2e68 payload_ring.o
+                0x00000000780007c4                memset
+                0x00000000780007dc                memcpy
+                0x00000000780007f4                trap_handler
+                0x0000000078000ec0                spike_main
+                0x0000000078002fb0                . = ALIGN (0x10)
+
+.rodata         0x0000000078002fb0      0x700
+ *(.rodata .rodata.*)
+ .rodata.str1.8
+                0x0000000078002fb0      0x603 payload_ring.o
+ *fill*         0x00000000780035b3        0x5 
+ .rodata        0x00000000780035b8       0xd8 payload_ring.o
+ *(.srodata .srodata.*)
+ .srodata.cst8  0x0000000078003690       0x20 payload_ring.o
+
+.rela.dyn       0x00000000780036b0        0x0
+ .rela.text.init
+                0x00000000780036b0        0x0 start.o
+                0x00000000780036b0                . = ALIGN (0x10)
+
+.data           0x00000000780036b0        0x4
+ *(.data .data.*)
+ *(.sdata .sdata.*)
+ .sdata         0x00000000780036b0        0x4 payload_ring.o
+ *(.got)
+ *(.got.plt)
+                0x00000000780036c0                . = ALIGN (0x10)
+                0x00000000780036c0                _bss_start = .
+
+.bss            0x00000000780036c0     0x20e8
+ *(.sbss .sbss.*)
+ .sbss          0x00000000780036c0       0x64 payload_ring.o
+ *(.bss .bss.*)
+ *fill*         0x0000000078003724        0x4 
+ .bss           0x0000000078003728     0x2080 payload_ring.o
+ *(COMMON)
+                0x00000000780057b0                . = ALIGN (0x10)
+                0x00000000780057b0                _bss_end = .
+                0x00000000780057b0                _end = .
+
+/DISCARD/
+ *(.comment)
+ *(.note)
+ *(.note.*)
+ *(.eh_frame)
+ *(.eh_frame_hdr)
+ *(.riscv.attributes)
+                0x0000000000000001                ASSERT ((_end <= _stack_bottom), spike image + bss collides with the stack)
+                0x0000000000000001                ASSERT ((_end <= _rt_limit), spike image overruns the 2 MiB RT window)
+LOAD start.o
+LOAD payload_ring.o
+OUTPUT(tc_ring.elf elf64-littleriscv)
+
+.debug_line     0x0000000000000000     0x8c11
+ .debug_line    0x0000000000000000      0x209 start.o
+ .debug_line    0x0000000000000209     0x8a08 payload_ring.o
+
+.debug_line_str
+                0x0000000000000000       0xc5
+ .debug_line_str
+                0x0000000000000000       0xc5 start.o
+                                         0x5b (size before relaxing)
+ .debug_line_str
+                0x00000000000000c5      0x12e payload_ring.o
+
+.debug_info     0x0000000000000000     0x6a3b
+ .debug_info    0x0000000000000000       0x62 start.o
+ .debug_info    0x0000000000000062     0x69d9 payload_ring.o
+
+.debug_abbrev   0x0000000000000000      0x4f0
+ .debug_abbrev  0x0000000000000000       0x26 start.o
+ .debug_abbrev  0x0000000000000026      0x4ca payload_ring.o
+
+.debug_aranges  0x0000000000000000       0x70
+ .debug_aranges
+                0x0000000000000000       0x40 start.o
+ .debug_aranges
+                0x0000000000000040       0x30 payload_ring.o
+
+.debug_str      0x0000000000000000     0x17ad
+ .debug_str     0x0000000000000000     0x17ad start.o
+                                         0x9d (size before relaxing)
+ .debug_str     0x00000000000017ad     0x1854 payload_ring.o
+
+.debug_rnglists
+                0x0000000000000000     0x10e2
+ .debug_rnglists
+                0x0000000000000000       0x22 start.o
+ .debug_rnglists
+                0x0000000000000022     0x10c0 payload_ring.o
+
+.debug_loclists
+                0x0000000000000000     0x64ef
+ .debug_loclists
+                0x0000000000000000     0x64ef payload_ring.o
+
+.debug_frame    0x0000000000000000      0x1f8
+ .debug_frame   0x0000000000000000      0x1f8 payload_ring.o
