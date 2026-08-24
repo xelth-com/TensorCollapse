@@ -15,7 +15,7 @@ within tolerance, behavior is path-independent — свобода выбора �
 
 | Path | Folder | Toolchain | Status 2026-07-19 | Run |
 |---|---|---|---|---|
-| A: esp-hal (Rust) | `path-a-esp-hal/` | esp-hal (no S31 target yet) | **blocked**, drop-in ready | `--label esp-hal` |
+| A: esp-hal (Rust) | `path-a-esp-hal/` | esp-hal **git main** (`esp32s31` since 2026-07-17, no crates.io release yet) + espflash 4.5.0 | ✅ **BUILDS 2026-08-22**: `main.rs` unchanged, 42,400 B image validates (`image-info` Chip ID 32); flash pending board on COM | `--label esp-hal` |
 | B: ESP-IDF (C) | `path-b-esp-idf/` | ESP-IDF master, `idf.py --preview set-target esp32s31 && idf.py --preview build` (`--preview` обязателен — без него молчаливый откат на esp32/Xtensa) | ✅ **HW-VERIFIED 2026-07-20**: `COREBOARD_BRINGUP_OK`, 500.000 ms / 50%, err 0.0% | `--label esp-idf` |
 | C: micro-HAL (Rust, raw regs) | `path-c-micro-hal/` | none — `cargo build --release` + esptool | ✅ **HW-VERIFIED 2026-07-20**: `COREBOARD_BRINGUP_OK`, 500.000 ms / 50%, err 0.0% (4.2 KB image, `--no-stub load-ram`, CPU@40 MHz XTAL confirmed) | `--ram --label micro-hal` |
 
@@ -45,7 +45,7 @@ same `load_ram` route on this board. HW-VERIFIED: `INBODY_SYNTH_HW_OK` 11/11 at
      `python -m esptool --chip esp32s31 -b 460800 --before default-reset --after hard-reset --no-stub write-flash "@build/flash_args"`
      (S31 map: bootloader @0x2000, partition table @0x8000, app @0x10000; note `--no-stub`).
      Re-flashing just the app afterwards: `python scripts/bring_up_coreboard.py --port COMx --bin path-b-esp-idf/build/coreboard_bringup.bin --label esp-idf`
-   - A: when esp-hal lands (see `path-a-esp-hal/README.md`)
+   - A: built 2026-08-22, awaiting `COREBOARD_BRINGUP_OK` on hardware (see `path-a-esp-hal/README.md`)
    → `COREBOARD_BRINGUP_OK`, report JSON carries `lowering_path`.
 3. **Ethernet gateway MVP** (later): ESP-IDF ≥6.1 RGMII, one telemetry line into `tc_server`.
 

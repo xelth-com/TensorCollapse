@@ -17,9 +17,9 @@ Two stages, exit criteria hard-coded:
           (same TC_EXPECT/TCOBS self-loopback protocol as the C5 observer) and
           reuses the observer verdict: COREBOARD_BRINGUP_OK if median period
           within --tolerance-pct (default 0.1%) and duty within +/-2 pp.
-          NOTE: needs a built .bin; esp-hal has no esp32s31 target yet
-          (2026-07-19), so until it lands run --probe, or flash an ESP-IDF
-          blink to test the flash path.
+          NOTE: needs a built .bin. esp-hal gained esp32s31 on git main
+          2026-07-17; build recipe in firmware/boards/coreboard-s31/path-a-esp-hal/
+          (espflash 4.5.0 save-image, not esptool elf2image).
 
 Env: TC_ESPTOOL_BIN (default 'esptool'), TC_ESPTOOL_CHIP (default 'esp32s31'),
      TC_FLASH_OFFSET (default '0x10000' — UNVERIFIED for S31, check the ESP-IDF

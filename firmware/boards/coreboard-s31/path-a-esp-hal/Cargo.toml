@@ -1,0 +1,16 @@
+[package]
+name = "tc-s31-build"
+version = "0.1.0"
+edition = "2021"
+
+# ESP32-S31 landed in esp-hal git main on 2026-07-17 (esp-rs/esp-hal#5922) but is
+# NOT in any crates.io release (1.1.2 stops at S3/C5/C6/C61/H2). Pin to git.
+[dependencies]
+esp-hal                = { git = "https://github.com/esp-rs/esp-hal", rev = "5711821d275fce5dc55c1a0f5e9f533cda117c6d", features = ["esp32s31", "unstable"] }
+esp-backtrace          = { git = "https://github.com/esp-rs/esp-hal", rev = "5711821d275fce5dc55c1a0f5e9f533cda117c6d", features = ["esp32s31", "panic-handler", "println"] }
+esp-println            = { git = "https://github.com/esp-rs/esp-hal", rev = "5711821d275fce5dc55c1a0f5e9f533cda117c6d", features = ["esp32s31"] }
+esp-bootloader-esp-idf = { git = "https://github.com/esp-rs/esp-hal", rev = "5711821d275fce5dc55c1a0f5e9f533cda117c6d", features = ["esp32s31"] }
+
+[profile.release]
+opt-level = "s"
+lto = "fat"

@@ -13,12 +13,10 @@
 //! on other pins (schematic p.1-3, docs/hw/esp32-s31/). BOOT is GPIO61 here,
 //! NOT GPIO0; RGB LED on GPIO60.
 //!
-//! BUILD STATUS (2026-07-19): esp-hal has NO esp32s31 target yet (chip shipped
-//! 2026-05, ESP-IDF support is master/v6.1-beta only). This file is written
-//! against the same esp-hal 1.x API as observer_main.rs so it becomes a drop-in
-//! `src/main.rs` the day the target lands. Until then the bring-up script's
-//! --probe stage (esptool chip detection) is the toolchain test, and an
-//! ESP-IDF blink is the flash-path fallback.
+//! BUILD STATUS (2026-08-22): compiles unchanged on esp-hal git main
+//! (esp32s31 feature since esp-rs/esp-hal#5922, 2026-07-17; not in any
+//! crates.io release yet). Recipe + gotchas in README.md next to this file.
+//! Image built and validated by esptool image-info; hardware verdict pending.
 
 use esp_backtrace as _;
 use esp_hal::gpio::{Input, InputConfig, Level, Output, OutputConfig, Pull};
