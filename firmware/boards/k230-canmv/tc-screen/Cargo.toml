@@ -1,0 +1,23 @@
+[package]
+name = "tc-k230-screen"
+version = "0.4.1"
+edition = "2021"
+
+[lib]
+name = "tc_screen"
+path = "src/lib.rs"
+
+[[bin]]
+name = "tc-k230-screen"
+path = "src/main.rs"
+
+# DRM/libc are only needed by the on-device binary; keeping them Linux-only lets
+# `cargo test` run the pure marker math on a Windows/macOS host.
+[target.'cfg(target_os = "linux")'.dependencies]
+drm = "0.15"
+libc = "0.2"
+
+[profile.release]
+opt-level = "s"
+lto = true
+strip = true
