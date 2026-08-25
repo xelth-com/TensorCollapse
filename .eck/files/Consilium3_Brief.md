@@ -1,0 +1,87 @@
+# TENSORCOLLAPSE CONSILIUM — ROUND 3
+
+**To the model reading this:** You are a member of the TensorCollapse Consilium — a panel of frontier AI systems consulted independently. Round 1 (2025) shaped the architecture from a blank page. Round 2 (June 2026) attacked a working latent-to-silicon pipeline running on 2 ESP32-C5 boards. Round 2's advice was taken — completely — and the consequence is that the project no longer looks like what Round 2 attacked. Your job: judge whether that is progress or drift, and design the next 90 days. Everything you need is below; no other file is required.
+
+---
+
+## 1. What TensorCollapse is now (one paragraph, honest)
+
+Round 2's one-liner was "a latent-to-silicon synthesizer for RISC-V microcontrollers." What exists today is **a multi-substrate lowering and verification workbench with an instrumentation application attached**. A behavior is written as a **schema** (a small typed JSON record: `TC_BEHAVIOR` for GPIO waveforms, `TC_RESPONDER/1` for a serial protocol state machine). That schema is lowered onto silicon by **four mutually independent toolchains** — Rust/esp-hal, ESP-IDF C, a compiler-free Python RV32I emitter, and now Verilog RTL on an FPGA fabric — and each lowering is graded byte- or bit-exact against an executable oracle. The latent space, the decoder, the evolution strategy and the vault all still exist in the repo and all still run, but the **decoder is now the identity function on six latent dimensions by design**, so there is currently **no learned component anywhere in the active path**. The application that has emerged around this machinery is **bio-impedance (BIA) instrumentation**.
+
+## 2. What actually got built since Round 2 (verified, with numbers)
+
+**Round-2 corrections, all landed in one commit (`34b237b`, 2026-06-18):** canonical schema module (`scripts/behavior.py`) as single source of truth; **designed decoder** (first six latent dims *are* the parameters, identity map, zero training) replacing the frozen seed-42 MLP; **sim-in-the-loop ES** against an analytic reward at ~10³ evals/sec — measured ES median **43** evals to `pin=2 / 500±50 ms` vs **66** random, cutting ~50–150 hardware flashes to 1–5; **schema-level composition** (blend / faster / on_pin_b); **vault stores schema as primary**, latent demoted to secondary; **observer firmware MVP** (self-loopback, `TCOBS` JSON over UART) + host parser + offline regression suite.
+
+**ESP32-S31 fleet and the path-independence experiment** (`firmware/boards/coreboard-s31/`). One schema (`{period_ms:500, duty_pct:50}`, GPIO2→GPIO3 loopback) lowered three ways on new silicon with preview toolchains:
+- **Path B** (ESP-IDF master, `--preview set-target esp32s31`): HW-verified, `COREBOARD_BRINGUP_OK`, **500.000 ms / 50 %, err 0.0 %**.
+- **Path C** (Rust, raw registers, no HAL, no vendor toolchain; timing from the `rdcycle` CSR; 4.2 KB image run from SRAM via `esptool load_ram` — no bootloader, no flash wear): HW-verified, **identical 500.000 ms / 50 %**. 12/12 samples, zero jitter.
+- **Path A** (esp-hal git main, `esp32s31` since 2026-07-17): **builds** (42,400 B image, Chip ID 32 validates); hardware verify still pending.
+
+**Path D — compiler-free synthesis** (`firmware/synth/inbody_responder/`, 2026-08-05). A different behavior domain: the InBody OpenProtocol responder, a byte-exact serial state machine. `TC_RESPONDER/1` schema → RV32I opcodes emitted directly from Python (`synth_inbody.py` + `rv32_emit.py`) — **no GCC, no LLVM, no rustc** — plus a hand-built `load_ram` image. Graded against an external oracle (the xelixir `egym_emulator`, bench-green against real InBody 270S/770/970 units). **72/72 byte-exact checks in simulation across four schema levels; `INBODY_SYNTH_HW_OK` 11/11 on the coreboard at 19200 Bd** — including a 765-field 1769-byte response frame, and 10 KB of seeded random garbage mid-session answered with exactly the 3 bytes the reference would emit.
+
+**Path 4 — spatial lowering, FPGA** (`firmware/boards/polarfire/sinc3/`, today, **no board involved**). A sinc³ (CIC-3) decimator for a 1-bit sigma-delta bitstream — the front end of the BIA signal chain. Verilog RTL vs Python golden model: **bit-exact, 13/13 cases, 2560 output samples, zero mismatches**, identical under **two independent simulators** (QuestaSim Pro and ModelSim Pro). Cases: DC levels, sine, ramp, an LFSR forcing integrator modulo-wraparound, both saturation rails, OSR ∈ {32,64,128,256}, and runs with randomized `DIN_VALID` gaps required to produce a byte-identical stream. Post-place-and-route on MPFS095T-1FCSG325E: **241 4LUT (0.26 % of 93516), 137 DFF, 0 MACC, 0 RAM**; timing **MET at 100 MHz with +4.803 ns slack**; post-layout **Fmax 192.4 MHz**. The 200 MHz stretch target **does not close** (−0.466 ns, comb chain is a genuine single-cycle path) — reported rather than papered over with a multicycle exception. Consequence: one sigma-delta channel costs 0.26 % of the fabric, so channel count scales into the **dozens** (ceiling ~380, practically I/O- and routing-bound) versus 2–3 on an 800 MHz C908 core. Toolchain validated in anger: node-locked uncounted license, no daemon needed; the one real hurdle was QuestaSim 2025.3's SALT licensing (`vlog` compiles without a checkout, `vsim` dies until `SALT_LICENSE_SERVER` is set). Six error→fix pairs in `NOTES.md`.
+
+**Korvo-1 became a programmable lab instrument.** `sd_dump`: microSD raw-sector and FAT read/write over 2 Mbps UART with CRC32, plus host-side scripts (including a minimal ext4 reader, used once to unbrick another board's boot DTB). `wifi_sim`: a TCP JSON-lines body-instrument simulator (`hello`/`data`/`event`/`hb`/`ack`, steerable over the same socket) — **E2E-verified into a second project's real intake: 1687 frames, 0 gaps.**
+
+**K230 node** (HiWonder CanMV-K230, dual RV64 C908 + 6 TOPS NPU, 2 GB). Vendor Linux on the big core. The little core — parked by SPL in `while(1) wfi` — was **taken over as a dedicated bare-metal RT subsystem**, started and restartable from Linux. Measured **CLINT tick jitter mean 518 ns / max 1.185 µs** (PLC-class determinism). **TC-IPC v2**: three SPSC rings in a non-cacheable window (the window is deliberately outside `System RAM` so no cacheable alias can exist), **23 spec amendments**, hardware-accepted, both sides signed off. Measured: little→Linux **~50 µs** real IRQ on PLIC 111 (72,293 interrupts, 0 spurious, median 48 µs); Linux→little **~0.5 ms mean / ≤1.5 ms worst case, poll-only** — because of a **silicon fact established by twelve payload revisions of elimination**: mailbox `M2R` interrupt outputs route to the big-core PLIC plane only, and the little core cannot receive a mailbox interrupt on this part. A 500 ms window with all 255 sources enabled took 0 claims. Also on the node: `tc-screen` v0.4.1, a Rust DRM lab display (69 tests, marker tracking with per-frame ground truth, snapshot-on-request).
+
+**Cross-project collaboration.** A second AI-agent project (**xelixir**) co-develops the K230 node and owns the Linux side. A shared `no_std` Rust crate `tc_ipc_core` now backs both sides of the IPC; a bare-metal Rust scaffold replaces our C spike. We ran a formal adversarial review of their commit (`REVIEW_tc_ipc_core_a13bd2b.md`): **APPROVE-WITH-FIXES, zero wire-format divergence on any field** — and one of the four findings turned out to be a bug in **our** header, not theirs.
+
+## 3. Honest confessions
+
+1. **The neural core has not been touched in 68 days.** Nothing under `scripts/` or `src/` has changed since 2026-06-18. Every commit since is hardware.
+2. **The active path contains no learning at all.** Round 2's near-unanimous advice was "design the map, don't train the random MLP." We did exactly that. The decoder is now `identity(z[0:6])`. Path D took the doctrine further — its designed decoder `tc-designed-rv32/1.0` synthesizes a protocol state machine from a schema with zero neural anything. **Round 2's advice, fully executed, deleted the neural core.** Whether that is a cure or an amputation is Q1/Q2.
+3. **Round 2's killer demo was never run.** "Two boards, behavior algebra verified by an observer" — observer firmware compiles clean, `bring_up_observer.py` selftest is green, and the two remaining Phase-5 checkboxes (observer hardware bring-up; two-board unattended reward loop) are **still unchecked**. We built four *new* lowering paths instead of closing the loop we already had.
+4. **The 256-dim latent, TIES compose, and the vault are now vestigial.** They run, they are tested, and nothing depends on them. Task arithmetic over latents was demoted to "the research experiment" and no experiment has been run.
+5. **We keep suspecting the DUT when the instrument is broken.** The sinc³ filter appeared to fail its first self-test; the fault was in the measurement (test tone not on an integer DFT bin after transient trimming). The K230 interrupt saga burned twelve payload revisions on software hypotheses before the answer turned out to be silicon routing. Round 2 confessed the same class of bug (telemetry read from the wrong port, exit 0 on failure). Three for three.
+6. **Scope has widened faster than anything has been finished.** Six board types, four lowering paths, an FPGA flow, an IPC spec with 23 amendments, an LCD reverse-engineering effort, a cross-project crate — and one unflashed observer.
+
+## 4. Hard constraints (design within these)
+
+- **Fleet:** 2× ESP32-C5; 1× ESP32-S31-Function-CoreBoard-1 (GbE, 40-pin header, GPIO2/GPIO3 permanently bridged for self-loopback); 1× ESP32-S31-Korvo-1 (4.3" LCD, camera, mics, no Ethernet — currently running `wifi_sim`); 3× bare S31-WROOM-3 modules (**frozen**, no carrier boards); 1× HiWonder CanMV-K230 2 GB; 1× PolarFire SoC Discovery Kit (MPFS095T: 95K LE, 4× U54 Linux + 1 U54 free for RT + E51 monitor, coherent AMP, 1 GbE) — **board in transit, toolchain already proven**.
+- **Toolchains:** ESP-IDF master and esp-hal git main (both *preview* for S31 — no stable release supports this chip); pure-Python RV32I emitter; Libero SoC 2026.1 + Synplify + QuestaSim/ModelSim, node-locked license, headless TCL; vendor K230 Linux SDK (Buildroot, kernel 6.6, nncase 2.11).
+- **Host:** one Windows 11 machine. Python 3.14 + PyTorch CPU, Rust stable. Solo human developer working entirely through AI coding agents, plus one peer AI-agent project (xelixir) on a shared node.
+- **Cost per evaluation:** analytic schema sim ~10³/s (free); RV32I instruction-set sim ~seconds (free, byte-exact); ESP flash cycle **8–12 s** (flash endurance ~100k); S31 `load_ram` **~2–3 s, zero flash wear** (paths C/D); FPGA `vsim` regression ~minutes; **Libero P&R ~14 min per target frequency**; K230 deploy over adb/ssh ~seconds.
+- **Measurement channels that now exist** (this is dramatically richer than Round 2's "GPIO + UART"): a second board as GPIO edge observer (`TCOBS`); a WiFi instrument simulator streaming steerable JSON-lines over TCP; an 800 MHz bare-metal RT core with 37 ns CLINT ticks and 518 ns measured jitter; a 3-ring shared-memory IPC with ~50 µs outbound notification; an SD-card read/write lab over UART; a DRM screen with snapshot-on-request; two independent HDL simulators; and an **idle 6 TOPS NPU**.
+- **Application direction:** bio-impedance analysis — the InBody protocol responder is real and byte-exact; sinc³ decimation and lock-in demodulation are the measured front end. K230 idles at 72 °C; cooling is required before NPU loads.
+
+## 5. THE QUESTIONS
+
+### Q1 — RED TEAM (mandatory)
+(a) Round 2 said "design the map, don't train it." We did, and the result is a project with **no learned component in any shipping path**. Is TensorCollapse still TensorCollapse, or is it now a well-engineered heterogeneous instrumentation platform wearing an old name? Argue the strongest version of *both* readings before picking one.
+(b) Four lowering paths were built while the two-board verification loop we already had went unflashed. Name the failure mode that produces that pattern and the cheapest structural fix.
+(c) **What is the dumbest thing we are currently doing that we cannot see?** Round 2's answer to this question was correct and cost us the decoder; be at least that aggressive.
+
+### Q2 — THE NEURAL CORE: kill it, train it, or redefine it
+Given four working lowering paths, a designed decoder that provably round-trips, and a real instrument application: what is the honest disposition of the latent space, the hyperdecoder, the ES optimizer and the vault? Options include (i) delete them and rename the project; (ii) train the decoder on free synthetic schema data now that schemas are richer (`TC_RESPONDER/1` has states, timers, a 765-field record — far past the 8–20 coupled dims we set as the training threshold); (iii) redefine the learned component's job entirely — e.g. learning the *lowering strategy* or *test-vector selection* rather than the behavior. Pick one, state the first experiment that would falsify your choice, and say what measurement kills it.
+
+### Q3 — WHAT IS PATH-INDEPENDENCE ACTUALLY WORTH?
+One spec, four independent lowerings (Rust/HAL, ESP-IDF C, compiler-free synthesis, RTL), each graded against an executable oracle. Does N independent lowerings buy **verification** (N-version programming — with what independence assumption, given all four descend from the same schema and the same human/agent?), **portability** (a real product claim), or **nothing but redundancy and maintenance**? Specifically: does the RTL path count as a genuine fourth lowering of the same thesis, or is it a different thesis in a trench coat? And what is the cheapest experiment that would *measure* the value — e.g. a seeded-defect study: inject a defect into the schema and see how many paths catch it.
+
+### Q4 — THE FPGA: the first three fabric blocks after sinc³
+sinc³ costs 0.26 % of the fabric and closes at 192 MHz. Name the **next three blocks** in priority order, with a defensible reason each, sized against 93,516 LUT / 292 MACC / 1 free U54 / coherent AMP / 1 GbE. Candidates on our list: lock-in (quadrature) demodulator for BIA; ns-precision timestamp/trigger unit; a multi-channel front end; an AXI/FIC bridge to the MSS. For each: the oracle you would grade it against, and the vector set that would embarrass it (our LFSR-wraparound and `DIN_VALID`-gap cases are the bar).
+
+### Q5 — THE IDLE 6 TOPS NPU
+The K230 has an NPU running nncase 2.11 and it does nothing. Is there a defensible role for it in **this** architecture, or is it a distraction to be stated as such? If a role exists, it must be one where the NPU beats the RT core *and* the fabric *and* the host — name the workload and the number that proves it. "Run a model on it" is not an answer.
+
+### Q6 — BIA: product line or demo?
+The pieces of a real bio-impedance instrument now exist across three substrates: a byte-exact InBody-protocol responder, a bit-exact sigma-delta decimator, a PLC-class RT core, and a WiFi telemetry path verified into a real intake. What is the **minimum honest measurement claim** we could make — and what would we have to build and measure to make it? Be specific about the analog front end we do *not* have. If your answer is "keep it a demo," say what the demo must prove that it does not prove today.
+
+### Q7 — TWO AI-AGENT PROJECTS, ONE NODE
+Two independent AI-agent sessions co-develop the K230: we own the RT core, xelixir owns Linux, a shared `no_std` crate now backs both sides of a 23-amendment wire spec, and adversarial cross-review has already found real defects on both sides. What should the interface and ownership discipline be — spec-first vs code-first, who owns the shared crate, how amendments are ratified, what a cross-review is obliged to check, and what failure mode this arrangement is uniquely vulnerable to. Concrete process, not principles.
+
+### Q8 — 90-DAY PLAN + KILLER DEMO (mandatory)
+Sequence the next 90 days across the fleet in §4, with the FPGA board arriving mid-window. Then design the **minimal demo with maximum wow** that beats Round 2's (which was "vault skills compose into a behavior neither was trained on, first try, on hardware" — and which we never ran). It must run on hardware we own, and it must be falsifiable: state the measurement that would show it failed.
+
+## 6. Rules of engagement
+
+1. **No decoration math.** Every proposal must include either (a) the first concrete experiment that could falsify it, or (b) a file-level sketch / pseudocode of the first artifact. If you can't provide one, label the idea `[SPECULATION]`.
+2. **No advice that requires hardware we do not own.** The fleet in §4 is exhaustive. No oscilloscope, no logic analyzer, no impedance analyzer, no GPU, no cloud training budget.
+3. **Prefer falsifiable proposals.** Every recommendation should name a measurement that could kill it. A proposal with no kill condition is a preference, and should be labeled one.
+4. Mark every external reference: `[EXISTS — name/link]` vs `[PLAUSIBLE — might exist, verify]`.
+5. Q1 and Q8 are mandatory. Q2–Q7: answer where you are strongest; skipping with a one-line reason beats padding.
+6. Assume implementation is done by AI coding agents under the §4 constraints — favor crisp interfaces and executable oracles over anything needing equipment or a human in the loop.
+7. End with a ruthless **TOP-3 actions** list — what you would do Monday morning.
+
+---
+*Format your response with headers R1…R8 matching the questions, then TOP-3. Identify yourself and your knowledge cutoff at the top.*

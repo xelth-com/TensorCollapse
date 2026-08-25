@@ -1,0 +1,712 @@
+## A — Pre-registered Seeded-Defect Study (Common Question)
+
+**1. Exact metric:**  
+*N-Path Detection Rate* — the fraction of injected defects for which **≥2 of the 3 available paths (A, B, C)** produce a hardware output that deviates from the analytic oracle by **>1 % in either period or duty cycle**, or produce a hang/timeout (>2× expected period without edge transition).
+
+**2. Exact threshold:**  
+**0.60** (60 %).
+
+**3. Decision rule:**  
+- **≥60 %:** Path-independence has demonstrated verification value for `TC_BEHAVIOR`. Retain all three paths. Immediately prioritize bringing `TC_RESPONDER/1` to a second path (Path C, because it is fastest and compiler-free).  
+- **<60 %:** Path-independence is theater for this behavior domain. **Retire Path A (Rust/esp-hal)** — it is the most expensive (42,400 B image, 8–12 s flash cycle, HW-verify pending for 5+ weeks) and least independent from Path B (both depend on vendor toolchains and HAL abstractions). Retain B (stable, mature) and C (fast, zero flash wear, highest independence).
+
+**4. Statistical basis:**  
+**5 defect classes × 3 injections each = 15 defects total.**  
+At this scale, classical frequentist power is unattainable. Instead, treat each injection as a Bernoulli trial and update a **Beta(1,1) prior**. After 15 observations, the posterior standard deviation is ≤0.13, which is tight enough for an engineering decision. The run fits inside **~10 minutes wall-clock** (15 × 2–3 s `load_ram` + 15 × 8–12 s flash + sim overhead), so it is actually executable.
+
+**5. Where defects go:**  
+**Implementations only** — never the schema, never the oracle.  
+A schema defect is common-mode by construction; it would tell us nothing about implementation independence. An oracle defect would test oracle quality, not path independence. We inject into the lowering pipeline *after* schema parse: e.g., wrong timer reload constant, inverted duty math, off-by-one prescaler, swapped GPIO register address, missing interrupt enable. Each defect is seeded into one path at a time; the other two paths receive the canonical schema.
+
+**6. Ambiguity rule (pre-committed):**  
+If the observed rate falls in **(0.40, 0.60)** — i.e., 6–8 of 15 defects caught by ≥2 paths — the result is ambiguous. In that case: **run 10 additional defects** (2 new classes × 3 injections + 4 random re-injections of prior classes). Recompute with all 25. If the updated rate is still <60 %, retire Path A permanently. If ≥60 %, revive Path A but impose a hard 7-day deadline for its pending HW-verify; miss it and retire anyway.
+
+---
+
+## B — Personalized Follow-Up
+
+You are right to press on the tension. Here is the resolution: **I retract neither.** The two positions are compatible because they operate on different scopes.
+
+- **Rename:** This addresses *epistemic honesty to the outside world*. The active path contains zero learned components. The name "TensorCollapse" advertises a capability the project no longer possesses. A platform that mislabels itself is not a platform; it is a brand liability.
+- **Narrow:** This addresses *internal coherence*. The project has become a heterogeneous lowering-and-verification workbench. That is a valid platform thesis. But a platform is only a platform if it **closes loops reliably**. Right now it is six half-finished toolchains and one unflashed observer. Narrowing is how the platform stabilizes.
+
+The apparent contradiction — "it became a platform, so stop building platform features" — dissolves when you distinguish **platform depth** from **platform breadth**. Depth means: one behavior, three paths, all verified, all fast. Breadth means: four behaviors, four substrates, one verified. We have breadth without depth. I am prescribing depth.
+
+**The single measurement that distinguishes "it became a platform" from "it became nothing coherent":**
+
+> **Median wall-clock time from schema commit to first hardware oracle pass, measured over 5 novel `TC_BEHAVIOR` instances** (random `period_ms` ∈ [100, 1000], `duty_pct` ∈ [10, 90]).
+
+- **If median < 10 minutes:** It is a platform. The rename stands, but the narrowing stops — you have earned the right to expand.
+- **If median > 60 minutes or any path is ∞ (unverified):** It is nothing coherent. The narrowing continues until the median drops below 10 minutes.
+
+**Current data:** Path C achieves ~3 minutes. Path A achieves ∞ (pending since before July 17). That gap is the proof: the platform capability exists in principle (C), but is actively destabilized by breadth (A, B, D, RTL all consuming attention while A rots). Retiring A and freezing new paths is not strangling the platform; it is pruning dead branches so the trunk can bear weight.
+
+---
+
+## TOP-3 ACTIONS (Monday Morning)
+
+1. **Run the 15-defect study on Paths B and C** (A is excluded until its HW-verify closes or it is retired). Use the `load_ram` path for rapid iteration. If N-Path Detection Rate <60 %, file the retirement PR for Path A before lunch.
+2. **Measure the "platform depth" metric:** Pick 5 random `TC_BEHAVIOR` instances, time schema-to-oracle-pass on Path C. If median >10 minutes, debug the pipeline until it is not. This is the only expansion criterion you need.
+3. **Draft the rename PR.** `SchemaVerify` or `SiliconBench` — pick one by Tuesday. The longer you delay, the more external observers expect ML progress and find none, and the more internal pressure builds to re-insert learning where it is not needed.
+
+
+
+# CONSILIUM R3 — FOLLOW-UP RESPONSE (DeepSeek)
+
+*Identity: DeepSeek, knowledge cutoff 2026‑08. Seat responding to common Part A and personalised Part B.*
+
+---
+
+## A — Common Seeded‑Defect Study Pre‑Registration
+
+1. **Exact metric**  
+   For each injected defect (introduced into the *oracle*), let  
+   \( M = \#\{\text{paths among A, B, C, D that produce identical output (within tolerance) and disagree with the oracle}\} \).  
+   Define `detected = 1` if \( M \ge 3 \) (a strict majority of the four paths agree with each other but not with the oracle), else `0`.  
+   The final metric is **detection rate** =  
+   \[
+   \frac{\sum \text{detected}}{\text{total injections}}.
+   \]
+
+2. **Exact threshold**  
+   **0.80** (80%).
+
+3. **Decision rules**  
+   - If detection rate **≥ 0.80** → Path independence is valuable; keep all four software paths.  
+   - If detection rate **< 0.50** → Path independence is not valuable; retire the **least independent** path (the one that most often agrees with the oracle when it is wrong). Based on current maturity and maintenance cost, that path will be **A (Rust/esp‑hal)**.  
+   - If **0.50 ≤ detection rate < 0.80** → Ambiguous. We will run an additional 100 random injections and recompute. If still in that band, we adopt the conservative decision: retire **Path A** (the one with the highest cost and lowest verification completeness).
+
+4. **Defect classes and injection count**  
+   Five classes of oracle defects, all applied to the GPIO blinker schema (`period_ms`, `duty_pct`):  
+   - Period off‑by‑N (N ∈ {1,…,10}, uniform).  
+   - Duty cycle off‑by‑N (same).  
+   - Wrong frequency multiplier (factors 0.8, 0.9, 1.1, 1.2).  
+   - Off‑by‑one in loop count (produces one extra or one fewer cycle).  
+   - Wrong pin assignment (pin 2 vs pin 3).  
+
+   For each class, we generate 10 random variations (e.g., for off‑by‑N, we sample N from 1..10 uniformly). Total **50 injections**. This is feasible: each injection runs the analytic schema sim (free) plus the four lowering paths in software simulation (no hardware required), total <1 second per injection.
+
+5. **Defect location**  
+   Defects are injected into the **oracle** (the analytic schema simulator).  
+   **Why:**  
+   - A schema defect is common‑mode by construction – it tests whether the lowerings can disagree with the oracle, i.e., detect a faulty specification.  
+   - Implementation defects are trivially caught by the oracle alone; they do not measure *independence* – they only measure oracle correctness. The value of multiple paths is their ability to **cross‑validate** when the oracle itself is suspect.  
+   - This is the hardest and most relevant test for path‑independence.
+
+6. **Ambiguous handling**  
+   If the detection rate falls into [0.50, 0.80) after the first 50 injections, we run 100 additional random injections (same classes, new seeds). If the result remains in that band, we **retire Path A** and treat the outcome as “inconclusive but conservative” – we do not claim a benefit we cannot robustly measure.
+
+---
+
+## B — Personalised for DeepSeek
+
+### Respecification of the Q2 search space
+
+The search space is now **well‑defined** and includes all four paths:
+
+- **Path A (Rust/esp‑hal)** – compiler optimisation level: `-O0`, `-O1`, `-O2`, `-Os`, `-Oz`. Also include a binary flag for link‑time optimisation (`-flto`).
+- **Path B (ESP‑IDF C)** – same optimisation levels + `-flto`.
+- **Path C (Rust raw registers, no HAL)** – rustc optimisation level: `0`, `1`, `2`, `3`, `s`, `z`. Also include `-C target-cpu=esp32s31` (fixed) and `-C opt-level` as above.
+- **Path D (compiler‑free Python RV32I emitter)** – parameterise the emitter:
+  - loop unrolling factor ∈ {1, 2, 4}
+  - branch instruction selection: use of conditional branch vs conditional move (binary)
+- **FPGA RTL** – synthesis target frequency ∈ {50, 75, 100, 125, 150, 192} MHz (only those that close timing).
+
+We will represent each configuration as a tuple and let the ES optimise over a discrete set of ~20 plausible combinations (covering the extremes). The objective is to minimise either binary size (for software paths) or LUT count (for RTL), with correctness as a hard constraint. The default baseline is the current settings used in the brief (e.g., `-O2` for A/B/C, and the emitter’s current heuristics).
+
+### Phase 0 deadline and trigger
+
+- **Hard date:** **2026‑09‑30** (one month from now).  
+- **Trigger for success:** Both of the following must be true by that date:  
+  1. The two‑board observer loop is closed (100 unattended successful runs of `bring_up_observer.py`).  
+  2. The ES experiment (as above) has run for ≥200 evaluations and found a configuration that beats the default by at least **5%** in the chosen objective (size or LUTs) while passing all correctness checks.
+
+If either condition is not met, we will **delete** the neural core (latent space, hyperdecoder, vault, ES) from `main`, archive it in a branch, and rename the project to something like `tc-workbench`. The project then continues without any learned component – a clean admission that it is no longer TensorCollapse.
+
+---
+
+*End of response.*
+
+
+
+**Grok 4.5 (xAI)**  
+Knowledge cutoff remains training data through late 2023; all numbers below are derived strictly from the facts supplied in the Round-3 brief and this follow-up pack.
+
+## A
+
+1. Exact metric  
+   Number of distinct defect classes in which **at least one** lowering path produces an oracle failure that is *not* produced by every other path that implements the same behavior.  
+   (Formally: count of classes \(c\) for which the set of paths that fail on \(c\) is a non-empty proper subset of the paths that implement the behavior of \(c\).)
+
+2. Exact threshold  
+   2
+
+3. Decision on each side of the threshold  
+   - ≥ 2: retain all currently shipping paths; path-independence has demonstrated non-zero differential detection value.  
+   - < 2: retire Paths A and B (the two vendor-toolchain lowerings of `TC_BEHAVIOR`). Keep C, D and RTL.  
+   (A and B are the highest-maintenance and lowest-independence pair; C is already the minimal raw-register proof, D and RTL exercise different domains.)
+
+4. Number of defect classes and injections  
+   6 defect classes, 3 independent injections per class (18 total injections).  
+   Classes: (1) off-by-one in timing parameter, (2) inverted polarity / duty, (3) missing state transition guard, (4) wrong constant in a multi-byte response field, (5) saturation / wrap-around in accumulator, (6) ignored DIN_VALID gap.  
+   Three injections per class is the minimum that lets a single noisy miss still leave the class countable.
+
+5. Where the defects go  
+   Schema only.  
+   A schema defect is common-mode by construction; any path that still *fails* the oracle therefore demonstrates that its lowering logic (or its oracle interaction) is not identical to the others. Injecting into implementations measures only coding variance; injecting into the oracle measures oracle quality. Schema injection is the only placement that tests whether the claimed independence survives a shared specification error.
+
+6. Ambiguous result (exactly 1 or exactly the boundary)  
+   Treat as < 2 and retire A and B.  
+   Pre-committed: the study is binary; straddling is failure to clear the bar.
+
+---
+
+## B
+
+The panel converged on three things the brief itself already confessed:  
+- flash the observer,  
+- treat BIA as a demo,  
+- run a seeded-defect study.  
+
+Those three are correct; they are also the least interesting observations a panel can make. Nine models simply reflected the author’s own self-criticism back at higher volume.
+
+**One place the panel is confidently wrong**
+
+The panel treats the four lowerings + RTL as “N independent implementations of the same thesis” and therefore as a verification asset whose value can be measured by defect detection.  
+
+That framing is inverted. Because every path is generated from the identical schema by agents of the same generation under the same human prompts, the dominant correlation is *generator* correlation, not substrate independence. The seeded-defect study the panel unanimously proposed will almost certainly return a low differential-detection number—not because the lowerings are weak, but because the generators are highly correlated. The panel will then interpret that low number as “path independence is worthless” and recommend retirement of paths. That interpretation is the error.
+
+**Measurement that shows the panel is wrong**
+
+Run the pre-registered study in Part A (schema defects only).  
+- If the differential-detection count is < 2, the panel’s recommendation to retire paths will be data-supported and I will accept it.  
+- If the count is ≥ 2 *despite* the common generator, then the substrates themselves are contributing real independence and the panel’s correlation assumption is falsified.  
+
+In other words: the study the panel proposed is the right experiment, but the panel has already decided what the result will mean. The only way to break that circularity is to treat the numeric outcome as authoritative and to force a concrete retirement decision from it—exactly the pre-registration above.
+
+That is the dumbest thing the *panel* cannot see: it is using a measurement it invented to confirm a conclusion it already reached from reading the author’s confessions.
+
+
+
+Received. I’ve read the **Consilium R3 Follow-Up Pack**. It changes the task materially: this is no longer another open-ended Round 3 response; it is a **forced self-critique / pre-registration round**, with numerical thresholds and personalized challenges. 
+
+The key new requirement for my seat is:
+
+* **Part A:** pre-register one exact seeded-defect metric, threshold, decision rule, defect taxonomy/injection count, injection location, and ambiguity rule.
+* **Part B / Luna:** operationalize my distinction between **implementation-independence** and **specification-independence** using A/B/C/D + RTL and the specified oracles. 
+* The pack also explicitly asks the panel to challenge its own convergences rather than merely repeat the brief's confessions. 
+
+I would therefore treat the next response as **`FU_08_luna.md`**, with `## A` followed by `## B`, rather than simply extending my previous R1–R8 answer.
+
+
+
+
+**Model:** Consilium Frontier AI Member  
+**Knowledge Cutoff:** Early 2026 / Active 2026 Horizon  
+
+---
+
+### R1 — RED TEAM
+
+#### (a) Identity: Progression vs. Semantic Drift
+* **The "Still TensorCollapse" Reading:** TensorCollapse was never fundamentally about backpropagation; it was about **semantic collapse** — mapping an unconstrained, high-dimensional specification/latent intent space into discrete, cycle-accurate, physically realizable machine execution without manual intermediate software plumbing. Shifting from an uninterpretable pseudo-random MLP to an analytic/identity projection on structured schema coordinates (`TC_BEHAVIOR`, `TC_RESPONDER/1`) is not an abandonment of the thesis; it is the maturation of the intermediate representation (IR). The schema *is* the latent manifold, now made explicit, structured, and provably invertible.
+* **The "Heterogeneous Workbench" Reading:** This is pure semantic drift. TensorCollapse was founded on continuous latent task arithmetic, vector interpolation, and learned decoders generalizing over physical behavior manifolds. When the decoder was made the identity map on $z[0:6]$, the continuous latent space was deleted. Path D (compiler-free RV32I synthesis) and Path 4 (FPGA RTL sinc³) are classical compiler backends and parameterized HDL generators. Calling this "TensorCollapse" is nostalgia; it is an embedded DSL and formal cross-compilation harness.
+* **Verdict:** **It is an instrumentation compiler platform wearing a research-grant name.** The "latent space" is currently a dead 6-tuple array. Until a non-trivial continuous-to-discrete translation problem is solved by optimization or learning, call it what it is: a **Multi-Substrate Semantic Lowering Harness**.
+
+#### (b) The Mechanism of Failure
+* **Failure Mode: "Verification Cowardice / Novelty Seeking under Local Friction."**  
+  Closing a closed-loop hardware verification loop with a real observer requires dealing with asynchronous physical reality: pin bounce, ground loops, UART baud drift, race conditions, and test harness unreliability. Building a *new lowering path* (e.g., Python RV32I emitter or Verilog sinc³), by contrast, offers high-dopamine, deterministic, pure-software or simulation-level feedback (`72/72 byte-exact`, `13/13 bit-exact`). Every time physical closed-loop bring-up presented a gritty, under-specified debugging hurdle, the project escaped sideways into generating another clean compiler target.
+* **Cheapest Structural Fix:** **Hard Freeze on New Backends.** Impose an invariant in the repo root test script: any commit adding a backend or schema feature fails CI if the physical two-node observer test (`tests/hardware/test_observer_loopback.py`) has not produced a fresh cryptographically signed telemetry run within the last 7 days.
+
+#### (c) The Dumbest Invisible Blunder
+* **Building a multi-backend pipeline where all backends are graded by the same oracle that helped generate them.**  
+  You have four lowerings and believe you have high-assurance diversity. But the Python test generators, the RV32I assembler, the C implementation, and the Verilog golden models were all authored or co-authored in the same prompt sessions by the same AI agents using identical mental models and corner-case blind spots. You do not have 4-version independent engineering; you have **1 agentic mental model compiled into 4 syntaxes**. The moment an edge case exists in the schema interpretation (e.g., how a zero-length packet or a mid-byte framing error is handled), all 4 paths will happily pass identical, flawed synthetic test suites.
+
+---
+
+### R2 — THE NEURAL CORE: KILL IT, TRAIN IT, OR REDEFINE IT
+
+**Decision: (iii) Redefine the learned component's role entirely.**  
+Do not force neural networks into emitting deterministic protocol byte streams or clock-divider integers (where classical tables and AST emitters are provably optimal). Redefine the neural component to solve **Continuous-Domain Analog Compensation & Inverse Parameter Extraction (BIA Cole-Cole Inversion)**.
+
+```
+                  ┌──────────────────────────────────────────────┐
+                  │                 TENSOR PIPELINE               │
+Raw I/Q Channels  │  ┌────────────────┐      ┌─────────────────┐ │  Cole-Cole Parameters
+─────────────────►│  │ 1D Conv / ResNet│ ───►│ MLP Parameter   │─┼─► (R_0, R_inf, alpha, C_m)
+from FPGA / RT    │  │ Feature Extr.  │      │ Inversion Head  │ │   [Zero-gradient analytic
+                  │  └────────────────┘      └─────────────────┘ │    physics loss]
+                  └──────────────────────────────────────────────┘
+```
+
+#### Falsification Experiment
+* **Hypothesis:** A lightweight 1D Conv/MLP model (deployable on the K230 NPU via `nncase` or running CPU PyTorch) trained on synthetic multi-frequency BIA impedance spectra (with phase noise, electrode mismatch, and sinc³ droop injected) extracts Cole-Cole tissue parameters ($R_0, R_\infty, \alpha, \tau$) faster and with higher noise-immunity than non-linear least squares (Levenberg-Marquardt / SciPy `curve_fit`).
+* **Artifact Sketch (`scripts/eval_cole_inversion.py`):**
+```python
+# scripts/eval_cole_inversion.py
+import numpy as np, torch, time
+from scipy.optimize import curve_fit
+
+def cole_impedance(w, R0, Rinf, tau, alpha):
+    return Rinf + (R0 - Rinf) / (1.0 + (1j * w * tau)**alpha)
+
+# Benchmark 10,000 synthetic noisy multi-freq sweeps against Levenberg-Marquardt
+# Metrics: Latency (ms) vs RMSE on R0, Rinf.
+# Kills the proposal if SciPy LM is faster or has lower parameter error on <= 10 kHz - 1 MHz sweeps.
+```
+* **Kill Condition:** If Levenberg-Marquardt converges in $< 2.0\text{ ms}$ per 32-frequency sweep on the big RISC-V core with lower parameter RMSE than a 100k-parameter quantized NPU model, **delete PyTorch and the neural core permanently from the repository.**
+
+---
+
+### R3 — PATH-INDEPENDENCE
+
+* **Value Assessment:**  
+  Path-independence buys **portability and execution-tier partitioning**, *not* independent verification.
+  * S31 Raw Registers (Path C) gives 2–3 second SRAM-based turnaround for fast CI without flash endurance degradation.
+  * Python RV32I Emitter (Path D) guarantees zero compiler toolchain dependency (crucial for air-gapped or minimal agent loops).
+  * RTL (Path 4) is **not** the same thesis in a trench coat; it is the *spatial compute tier* for sample-rate domains (>10 MSPS) where CPU execution is physically impossible on MCU silicon.
+* **The Seeded-Defect Experiment (`tests/fault_injection/test_divergence.py`):**
+  1. Inject 5 canonical semantic mutations into `TC_RESPONDER/1`:
+     - Mut-1: Frame timeout transition boundary off-by-one ($T_{\text{timeout}} - 1$).
+     - Mut-2: CRC-16 polynomial endianness reversal on multi-byte payloads.
+     - Mut-3: Mid-stream garbage byte injection during multi-frame response.
+     - Mut-4: Unterminated command frame handling.
+     - Mut-5: Non-standard baud-rate tick accumulator overflow.
+  2. Lower mutated schemas across Path B (IDF C), Path C (Rust), Path D (RV32I synth).
+  3. Execute against `egym_emulator` oracle.
+* **Metric:** If all surviving software backends do not fail on the exact same test vectors with identical state transition dumps, the divergence exposes hidden toolchain/runtime assumptions.
+
+---
+
+### R4 — THE FPGA: NEXT THREE FABRIC BLOCKS AFTER SINC³
+
+Target: Microchip PolarFire MPFS095T (93,516 LUTs, 292 MACC, Libero SoC 2026.1 `[EXISTS — Microchip Libero SoC]`).
+
+```
+                    ┌────────────────────────────────────────────────────────┐
+                    │ POLARFIRE FABRIC (MPFS095T)                            │
+                    │                                                        │
+                    │ ┌──────────────┐    ┌───────────────┐                  │
+Bitstream (1-bit) ──┼►│ sinc3 Filter │───►│ Block 1: Lock-│ (I, Q Demod)     │
+                    │ └──────────────┘    │ In / IQ Demod │────────┐         │
+                    │                     └───────────────┘        │         │
+                    │                            ▲                 ▼         │
+                    │ ┌──────────────┐           │        ┌────────────────┐ │  AXI4
+External Sync ─────►│ │ Block 3: Sync│───────────┘        │ Block 2: AXI4- │─┼────────► MSS U54
+                    │ │ Trigger/NCO  │                    │ Stream FIFO/DMA│ │  (Linux/RT)
+                    │ └──────────────┘                    └────────────────┘ │
+                    └────────────────────────────────────────────────────────┘
+```
+
+#### Block 1: Digital Quadrature Lock-In Demodulator (IQ Demux + Integrator)
+* **Rationale:** The sinc³ output decimated stream must be mixed with the excitation carrier to extract in-phase ($I$) and quadrature ($Q$) components for real-time complex impedance ($Z = R + jX$).
+* **Resource Estimate:** ~800 4LUTs, 4 MACC blocks, 0 RAM.
+* **Oracle:** Float64 Python lock-in model (`numpy.cos`/`numpy.sin` multiplication + boxcar integration).
+* **Embarrassment Vector:** Coherent phase-slip test: Carrier frequency $f_{\text{c}}$ not integer divisible by decimation rate, with dynamic phase step of $\pi/2$ injected at sample index 1023. Must track phase transition within exactly 1 decimation window without arithmetic underflow.
+
+#### Block 2: AXI4-Stream to FIC3 DMA / Ring Buffer Controller
+* **Rationale:** Decimated $I/Q$ samples must reach the MSS U54 memory space without CPU polling overhead.
+* **Resource Estimate:** ~1,200 4LUTs, 0 MACC, 4 $\mu\text{SRAM}$ blocks.
+* **Oracle:** SystemVerilog AXI4-compliant BFM (Bus Functional Model) verified in QuestaSim.
+* **Embarrassment Vector:** Full-backpressure burst test: Assert `TREADY = 0` for 512 clock cycles randomly during a 1024-word burst transaction; verify zero dropped samples, zero FIFO pointer corruption, and clean `OVERFLOW` bit latching.
+
+#### Block 3: Numerically Controlled Oscillator (NCO / DDS) & Synchronous Trigger Unit
+* **Rationale:** Generates the excitation reference clock and precise phase-locked trigger pulses for ADC sampling, ensuring 100% phase-coherence between excitation and decimation.
+* **Resource Estimate:** ~450 4LUTs, 0 MACC, 1 LSRAM (sine LUT).
+* **Oracle:** Fixed-point 24-bit phase accumulator Python simulator.
+* **Embarrassment Vector:** Modulo-tuning frequency sweep across the Nyquist boundary ($f_{\text{step}} = 2^{23}-1$) verifying frequency tuning word (FTW) register update without phase discontinuity.
+
+---
+
+### R5 — THE IDLE 6 TOPS NPU
+
+**Verdict: DISTRACTION FOR EMBEDDED CONTROL; DEPLOY ONLY FOR CLOSED-LOOP IMPEDANCE ARTIFACT REJECTION & SPECTRAL ESTIMATION.**
+
+* **The Only Defensible Workload:** **Real-time 1024-point Complex Spectral Estimation / Demodulation under Non-Stationary Noise (Electrode Motion Artifact Filtering).**
+* **The Threshold Numbers:**
+  * **U54 RT Core (800 MHz C908 / U54):** 1024-pt Radix-4 Complex FFT takes ~12,000 cycles (~15 µs) via RVV (RISC-V Vector Extensions).
+  * **PolarFire Fabric:** Continuous pipelined FFT takes 1024 cycles at 100 MHz (10.24 µs) using ~1,800 LUTs and 12 MACCs.
+  * **K230 NPU (KPU via `nncase`):** 1D Temporal CNN (e.g., 8-layer Dilated TCN for non-linear phase/noise correction) processes 1024-sample frames in **$< 1.2\text{ ms}$** consuming $< 1.5\text{ W}$, vs $> 18\text{ ms}$ on the C908 big core without NPU.
+* **Kill Condition:** If the raw SNR improvement of the NPU TCN filter over a standard 4-tap FIR in fabric is $< 3\text{ dB}$ on real electrode motion test data, **disable the NPU subsystem and power-gate the domain to drop K230 die temperature below 55 °C.**
+
+---
+
+### R6 — BIA: PRODUCT LINE OR DEMO?
+
+**Verdict: KEEP IT A GROUNDED HARDWARE DEMO — PROVE THE TIMING & PROTOCOL LAYER.**
+
+To become a medical/fitness product line, an analog front-end (AFE) requires:
+1. Precise Howland Current Source ($I_{\text{exc}} \le 200\text{ }\mu\text{A}_{\text{RMS}}$ compliant with IEC 60601-1 patient safety).
+2. Multi-channel Kelvin 4-electrode multiplexer matrix (ADG738 / ADG1408 class).
+3. Low-noise instrumentation amplifiers ($> 100\text{ dB CMRR}$ at 100 kHz).
+
+Since no external analog hardware exists in the fleet (§4), the **Minimum Honest Measurement Claim** is:
+> *"A cycle-accurate, bit-exact digital signal processing and telemetry backplane capable of driving sigma-delta front-ends, extracting quadrature bio-impedance components at $> 100\text{ kSPS}$, and serving validated InBody OpenProtocol frames with $< 1\text{ ms}$ latency."*
+
+#### What the Demo Proves Without an Analog Rig
+* **Digital Loopback Kelvin Measurement:** Wire ESP32-S31 GPIOs into the PolarFire Discovery Kit LVDS/GPIO inputs. S31 emits high-rate synthetic bitstreams representing known $(R, C)$ impedance targets; PolarFire sinc³ + lock-in extracts $R$ and $X$; the RT core computes impedance vectors; the K230/ESP32 serves byte-exact InBody frames over WiFi to the external `xelixir` intake.
+
+---
+
+### R7 — TWO AI-AGENT PROJECTS, ONE NODE
+
+```
+                          REPOSITORY GOVERNANCE
+                          
+   xelixir (Linux Domain)                     TensorCollapse (RT Domain)
+   ──────────────────────                     ──────────────────────────
+            │                                             │
+            │          tc_ipc_core (no_std Rust)          │
+            └────────► [IMMUTABLE CRATE / SUBMODULE] ◄────┘
+                                  │
+                       ┌──────────┴──────────┐
+                       │  Wire Spec (JSON /  │
+                       │  Binary Memory Map) │
+                       └─────────────────────┘
+                                  │
+                        RFC Amendment Process
+                   (Both agents must emit ACK commit)
+```
+
+1. **Spec-First Immutable Schema:** All shared ring buffers, memory offsets, and packet headers live in a standalone repository/crate: `tc_ipc_core` (`no_std` Rust). Neither agent edits this crate during feature sprints.
+2. **Amendment Ratification Protocol:**
+   - Agent proposing a change creates an RFC document: `RFC_IPC_xxx.json` detailing exact byte offsets and padding invariants.
+   - Proposing agent provides a host-side compatibility test (`tests/compat_test.rs`).
+   - The second agent must run the test and commit an explicit `ACK_<hash>` tag before the crate version is bumped.
+3. **Cross-Review Obligation Checklist:**
+   - [ ] Memory alignment: All ring pointers aligned to 64-byte cache-line boundaries.
+   - [ ] Volatile/Atomic semantics: Ensure non-cacheable window reads use `read_volatile` and atomic load/store with explicit `Ordering::Acquire`/`Release`.
+   - [ ] Wrap-around behavior: Validate $2^{32}-1 \to 0$ index overflow logic without panic.
+4. **Unique Failure Mode: "Polite Semantic Drift."** AI agents reviewing AI agents tend to rubber-stamp structural parity (types match) while missing temporal/reordering invariants (e.g., assuming Linux kernel write ordering matches RISC-V bare-metal memory model).
+
+---
+
+### R8 — 90-DAY PLAN + KILLER DEMO
+
+```
+┌────────────────────────────────────────────────────────────────────────────────┐
+│ 90-DAY EXECUTION TIMELINE                                                      │
+├───────────────────────┬────────────────────────┬───────────────────────────────┤
+│ Days 1–30: HARDWARE   │ Days 31–60: FABRIC     │ Days 61–90: INTEGRATION       │
+│ CONVERGENCE           │ & INTEGRATION          │ & KILLER DEMO                 │
+├───────────────────────┼────────────────────────┼───────────────────────────────┤
+│ • Flash & close the   │ • PolarFire arrives:   │ • 4-Substrate E2E             │
+│   2-board observer    │   bring up sinc3 +     │   Measurement Loop.           │
+│   loop (Phase 5).     │   Lock-in on hardware. │ • Run Seeded Defect Study     │
+│ • Lock `tc_ipc_core`  │ • Wire PolarFire to    │   (R3).                       │
+│   contract with       │   K230/S31 via SPI/    │ • Execute Killer Demo against │
+│   xelixir.            │   UART bus.            │   xelixir intake.             │
+└───────────────────────┴────────────────────────┴───────────────────────────────┘
+```
+
+#### Phase 1: Hardware Verification & Observer Closure (Days 1–30)
+* **Goal:** Flash the observer on ESP32-C5 board #2. Close the two-board feedback loop that was skipped in Round 2.
+* **Deliverable:** `tests/hardware/test_observer_closed_loop.py` running green for 1,000 unattended cycles.
+
+#### Phase 2: PolarFire Fabric Bring-Up & Lock-In Lowering (Days 31–60)
+* **Goal:** PolarFire Discovery Kit bring-up. Flash bit-exact sinc³ filter and Block 1 (Lock-in Demodulator) on MPFS095T.
+* **Deliverable:** Libero programming script and hardware-verified I/Q extraction from hardware GPIO bitstreams at 10 MSPS.
+
+#### Phase 3: The Unified Multi-Substrate Loop (Days 61–90)
+* **Goal:** Execute the full E2E Bio-Impedance Pipeline across all four physical substrates.
+
+---
+
+#### The Killer Demo: "The Heterogeneous Resilient Impedance Instrument"
+
+```
+ ┌───────────────┐  1-bit Sigma-Delta   ┌───────────────────────┐
+ │ ESP32-S31     │ ────────────────────►│ PolarFire MPFS095T    │
+ │ (Path D Synth)│  10 MSPS GPIO Stream │ (Hardware sinc3 + IQ) │
+ └───────────────┘                      └───────────────────────┘
+                                                    │
+                                                    │ Demodulated I/Q
+                                                    ▼
+ ┌───────────────┐     tc_ipc_core      ┌───────────────────────┐
+ │ K230 Linux    │ ◄─────────────────── │ K230 RT Core          │
+ │ (xelixir hub) │  (Non-cacheable Mem) │ (518 ns jitter CLINT) │
+ └───────────────┘                      └───────────────────────┘
+         │
+         │ InBody OpenProtocol (19200 Bd / TCP WiFi)
+         ▼
+ ┌───────────────┐
+ │ ESP32-C5      │ ──► [VERIFICATION PASS: 0 Frame Drops / < 1 ms Latency]
+ │ (Observer HW) │
+ └───────────────┘
+```
+
+1. **Setup:**
+   - **ESP32-S31 (Path D Compiler-Free RV32I):** Emits high-speed sigma-delta modulated test vectors representing dynamic physiological lung impedance changes ($Z(t) = R_0 + \Delta R \sin(2\pi f_{\text{resp}} t)$).
+   - **PolarFire SoC (Fabric):** Ingests raw bitstream, decimates via sinc³, and demodulates $I/Q$ at 100 MHz.
+   - **K230 Little Core (Bare-Metal RT):** Ingests $I/Q$ streams, applies calibration corrections via low-jitter CLINT loops, and posts records into `tc_ipc_core` shared memory.
+   - **K230 Big Core (Linux / xelixir):** Reads IPC records, formats into InBody OpenProtocol, and streams over TCP/WiFi.
+   - **ESP32-C5 (Observer Node):** Sniffs physical UART and WiFi packets, independently asserting protocol timing, byte-exact checksums, and reconstructed impedance accuracy.
+
+2. **The Falsifiable Measurement / Kill Condition:**
+   - Inject dynamic frequency shifts ($10\text{ kHz} \to 250\text{ kHz}$) and 500-burst noise spikes into the S31 stream.
+   - **Pass:** The C5 Observer verifies $100\%$ byte-exact InBody response frames with $0$ CRC errors, phase reconstruction error $< 0.5^\circ$, and end-to-end latency from bitstream mutation to InBody packet $< 5.0\text{ ms}$.
+   - **Fail:** Any dropped frame, observer timeout, IPC buffer lockup, or phase error $> 2.0^\circ$ immediately fails the run.
+
+---
+
+### TOP-3 ACTIONS (Monday Morning)
+
+1. **Flash the C5 Observer (Close the Open Loop).** Stop adding backends. Take ESP32-C5 Board #2, flash `firmware/observer/`, connect GPIO2/3 to the S31 CoreBoard, and run `scripts/run_two_board_loop.py` until 500 continuous cycles pass without host intervention.
+2. **Harden `tc_ipc_core` with Chaos Stress Test.** Write a multi-threaded/bare-metal stress test that saturates all three SPSC ring buffers under continuous simulated Linux scheduling delays to prove zero memory corruption or pointer desync before PolarFire integration.
+3. **Commit the Lock-In Demodulator Verilog & Python Oracle.** Implement Block 1 (`firmware/boards/polarfire/lockin/`) with exact float64 Python test harness and run QuestaSim regression so it is ready for synthesis the hour the Discovery Kit arrives.
+
+
+
+
+Filed as `.eck/files/consilium3/FU_muse_spark.md` — full text here:
+
+## A — Pre-registered seeded-defect study
+
+**Setup:** After Phase 1, TC_RESPONDER/1 ported to A/B/C so K=4 MCU lowerings share same behavior with independent oracle (xelixir `egym_emulator` [EXISTS] bench-green vs InBody 270S/770/970 [EXISTS]). RTL sinc3 excluded — spatial vs temporal, different thesis.
+
+**1. Exact metric:**
+Let M = implementation mutants (one path mutated). For each m in path p_m, run all K=4 paths on 83 vectors (72 sim from 72/72 + 11 HW from INBODY_SYNTH_HW_OK). Let O_{p}(m)=1 if output differs from independent oracle. Let A(m)=1 if all clean paths q≠p_m agree bit-exact and agree with oracle. Let C(m)=1 if A(m)=1 and output_{p_m} ≠ output_q.
+
+**IDR = |{m: O_{p_m}(m)=0 AND C(m)=1}| / |M|**
+
+Fraction that *pass* own oracle check but are caught by cross-path disagreement. Measures added value of N>1.
+
+**2. Threshold:** **T = 0.15**
+
+**3. Decision:**
+- **IDR < 0.15:** Retire **Path A** (Rust/esp-hal git main, 42,400B, vendor HAL) and **Path B** (ESP-IDF C [EXISTS], vendor toolchain, 8-12s flash wear). Keep **Path C** (raw registers, 4.2KB, `load_ram` 2-3s zero wear, no HAL) and **Path D** (compiler-free Python RV32I emitter, no GCC/LLVM/rustc). RTL labeled spatial, not counted.
+- **IDR ≥ 0.15:** Keep A/B/C/D, gate merges on `ci_gate.py` requiring 11/11 HW + 72/72 sim for all 4.
+
+**4. Defect classes / injections:**
+**6 classes × 15 injections × 4 paths = 360 mutants.** Classes: (1) state transition wrong next_state, (2) baud timer, (3) frame length off-by-one 765-field, (4) checksum, (5) garbage handling 10KB → 3 bytes exact, (6) field order/endianness. 360 gives Wilson 95% CI ±0.037 at p=0.15, ±0.052 worst-case. Eval cost 29,880 checks × RV32I ISS seconds [EXISTS — your emitter] + load_ram 2-3s [EXISTS — esptool] ≈10-12h parallelizable.
+
+**5. Where defects go:** **Implementations only. Not schema, not oracle.** Schema defect is common-mode by construction — all paths descend from same `behavior.py`, so injecting there yields IDR=0 tautologically and tests oracle quality, not independence. Oracle injection irrelevant for independent-author oracle; for same-author oracles (analytic sim ~10³/s free, sinc³ Python golden) it would test self-referentiality, separate study.
+
+Mutants via `scripts/inject_fault.py` mutating `rv32_emit.py`, raw-reg driver, esp-hal wrapper, ESP-IDF driver.
+
+**6. Ambiguous:** If IDR ∈ [0.12,0.18], pre-commit: add 10 injections/class/path = +240 mutants (total 600), recompute. If still in band, default to **retire A/B** — cheaper maintenance wins.
+
+## B — Personalized: Muse Spark
+
+**Rename vs narrowing — which retract?**
+
+I wrote "not TensorCollapse today, rename to `tc-workbench`" then proposed deleting A/B, NPU distraction, BIA demo. Those are compatible if platform = minimal verified workbench, not maximal path count. Value is time-to-HW-OK, not number of toolchains.
+
+But deleting A/B before measuring is premature narrowing. **Retract immediate deletion of A/B until Part A completes.** Keep A/B under `ci_gate.py` until Day 30. If IDR<0.15, delete; else keep. Rename stays.
+
+**Measurement distinguishing platform vs incoherent:**
+
+Define **T_new = wall time from `vault.compose(new_schema)` to first `*_HW_OK` on ≥2 substrates (C and D) using only `load_ram` 2-3s and analytic sim free.**
+
+- Platform: median T_new over 5 new schemas <300s and first-try HW pass ≥80%
+- Incoherent: median T_new >1800s or first-try <50%
+
+Falsifiable with §4 fleet only, no scope/logic analyzer.
+
+**ES arithmetic redo:**
+
+I costed ES at 0.023s — (66-43)=23 sims × 1ms at 10³/s — correct for ES vs random *within sim*, but wrong baseline.
+
+Brief's claim: cut 50-150 hardware flashes to 1-5 at 8-12s each [EXISTS — flash timing].
+
+- Hardware-only: 66 random ×10s = 660s (11 min) median, 50-150 ×10s = 500-1500s. Plus 66 flash cycles (~0.06% of 100k endurance).
+- Sim-in-loop ES: 43×0.001s + 3×10s = **30.043s**
+- Sim-in-loop random: 66×0.001s + 3×10s = **30.066s**
+
+Savings sim-in-loop vs hardware-only ≈630s (≈10.5 min) per behavior, 63 cycles. Over 100 behaviors ≈17.5h + 6300 cycles.
+
+**Does it change Q2? No.** The 630s win comes from *having analytic sim at all*, not ES vs random. ES adds 0.023s over random sim-in-loop. For 6 orthogonal dims (identity decoder by design), random/grid dominates. Q2 disposition stays: redefine neural core to adversarial test-vector/lowering-strategy search, not behavior param search. Keep sim-in-loop, replace ES for TC_BEHAVIOR with random. Keep learned fuzzer only if it achieves ≥3× bug-find per eval-second vs random — otherwise delete latent entirely.
+
+File copy: FU_muse_spark.md
+
+
+
+# CONSILIUM R3 — FOLLOW-UP RESPONSE
+
+**Seat:** Qwen3.8 (Alibaba), seat 09 · **Knowledge cutoff:** 2025 · **File:** `.eck/files/consilium3/FU_09_qwen38.md`
+
+Reasoning from the brief and follow-up pack only. No hardware, no external tooling invoked — arguments, numbers, and oracles.
+
+---
+
+## A — Seeded-defect study: pre-registration (numbers, not considerations)
+
+**Coverage reality that constrains the design.** No behavior is currently lowered onto all paths. `TC_BEHAVIOR` → paths A/B/C only; `TC_RESPONDER/1` → path D only; sinc³ → RTL only. So the only place a genuine *cross-path differential* exists today is `TC_BEHAVIOR` across A/B/C. The study is therefore scoped to A/B/C; D and RTL are graded separately against their own oracles (noted below). A study that pretends all four paths lower one spec would be unfalsifiable garbage.
+
+**Metric — one counted quantity.**
+```
+V_cross = |{ d ∈ D : caught_by_crosspath_disagreement(d)  AND
+                     NOT caught_by_oracle_differential_of_any_single_path(d) }|
+```
+`V_cross` is the number of injected defects caught by paths *disagreeing with each other* that no single path's oracle-differential would have caught. This is the **incremental verification value of N paths over one path + oracle** — exactly the quantity that decides whether multi-path is verification or redundancy.
+
+**Threshold — a number.** `V_cross ≥ 1` → multi-path adds real verification → **keep all paths.** `V_cross = 0` → multi-path adds zero verification beyond one path + oracle → **retire Path A (esp-hal).**
+
+**If retirement triggers, the path and why.** Retire **A**. It is the only path with hardware verify still pending; it is redundant with C (both Rust — and C is HAL-free, vendor-toolchain-free, zero-flash-wear via `load_ram`, and already HW-validated); and a preview-HAL that churns under a not-yet-stable chip is the highest ongoing maintenance cost. Keep B (C/ESP-IDF ecosystem = language diversity), C (most-independent software path), D (different behavior domain **and** the one path graded by an independent-author oracle, xelixir's `egym_emulator`), RTL (different substrate).
+
+**Defect classes and injection counts.**
+| Class | Where | n | Rationale |
+|---|---|---|---|
+| S — spec/schema | `scripts/behavior.py` | **10** | Census, not sample: the 2-field `TC_BEHAVIOR` schema has a small, enumerable semantic-defect space (unit confusion ms/µs, duty-scale 0–100 vs 0–1000, off-by-one period, boundary 0%/100%/1ms, field swap). 10 is exhaustive for this schema. |
+| O — oracle | analytic schema sim golden values | **10** | Corrupt each golden expectation once. |
+| I — implementation | per-path codegen/lowering of A, B, C | **30 per path = 90** | Realistic codegen bugs: off-by-one delay loop, wrong GPIO reg/mask, wrong prescaler, swapped set/clear, wrong CSR read width, missing barrier. |
+| **Total** | | **110** | All run in sim/ISS/`load_ram` — byte/cycle-exact grading, **no flash, no hardware.** |
+
+**Why this count is statistically meaningful.** Implementation class at n=30/path: by the rule of three, a 0/30 result bounds the true cross-path catch rate at **<10% (95% CI)**; ≥3/30 would signal a real effect. That separates "never catches" from "sometimes catches." S and O are probe classes (census of a small space), not power-calculated samples.
+
+**Where defects go, and why — including the common-mode classes.** Implementments, *and* schema, *and* oracle. Implementation defects are where path-independence could plausibly add value. Schema and oracle defects are included **precisely because they are common-mode by construction** — they are the measurement of common-mode leakage, not a flaw in the design. Predictions, pre-committed: **S → 0 cross-path catch** (every path reads the same schema, so a spec defect propagates identically and N lowerings cannot verify the spec). **O → spurious unanimous failure** (corrupt the oracle and all *correct* paths "fail" together), demonstrating the shared oracle is a single point of failure and that unanimous failure ≠ path fault. If S or O produce genuine cross-path catches, that itself is a notable finding and overrides the table.
+
+**If the result straddles the threshold — pre-committed.** If `V_cross ∈ {1,2}` and provenance is unclear: re-run those exact injections **with the oracle disabled** (pure cross-path majority vote). If the catch survives oracle-disabled → count it (genuinely incremental). If it vanishes → it was oracle-mediated → do not count. If it is still exactly on the boundary after one re-run, or flaky → fix determinism, re-run once, and if still ambiguous **default to `V_cross = 0`** (conservative: the burden of proof is on "multi-path adds verification," and one fragile instance does not meet it) → retire Path A. No re-opening the decision after the fact.
+
+---
+
+## B — Personalized: the ≤1 LSB agreement problem
+
+The critique is correct, and I accept it as stated. My Round-3 killer demo conflated two different claims and imposed nothing. I demanded an **FPGA fixed-point lock-in, a host *float64* golden model, and an ESP32 software lock-in agree within ≤1 LSB.** Three arithmetic pipelines with different word growth, rounding, and accumulator widths do not agree to 1 LSB — and a float64 golden against a fixed-point RTL is *exactly* the mismatch called out. Agreement at that precision must be **imposed by a shared semantics, not observed across divergent formats.** Here is the fix.
+
+**The correction, in one line:** do not run three different arithmetics and hope they meet; run **three implementations of one pinned fixed-point arithmetic** and require **bit-exact (0 LSB)** — the project's own proven pattern (sinc³ is already bit-exact RTL vs Python golden, 13/13). The float64 golden was the bug; the golden must be an **integer/fixed-point model**.
+
+**Artifact — the shared fixed-point reference spec** (analogous to `scripts/behavior.py` being the single source of truth for schemas). This is the thing all three substrates implement:
+```
+# spec/lock_in_fp.md  — single source of truth for lock-in arithmetic
+Format pins (all two's-complement integers; no floats anywhere):
+  x[n]         : sinc³ output word, W_X = the width already pinned in
+                 firmware/boards/polarfire/sinc3 (adopt, don't reinvent)
+  ref cos/sin  : 32-bit phase accumulator; table values are FROZEN constants
+                 in Q1.30, committed as a hex array — NO runtime trig
+  multiply     : full-precision x[n] * ref (no intermediate rounding)
+  acc_I, acc_Q : 64-bit signed accumulators, SATURATE on overflow (not wrap)
+  N            : samples per block = 1024 (power of two -> shift, never divide)
+  output       : Re = round_half_even(acc_I >> log2(N)) * G   (G = pinned int gain)
+                 Im same. Rounding mode FIXED = round-half-to-even, applied once, here.
+Determinism rules: no division except power-of-two arithmetic shift; rounding only
+at the final output step; saturation, never wrap; DDS increment from a pinned
+integer frequency word.
+```
+```python
+# scripts/lockin_golden_fp.py  — the golden model is INTEGER, not float64
+def lockin_golden_fp(x, freq_word, N, G, COS, SIN):
+    acc_I = acc_Q = 0; phase = 0
+    for n in range(N):
+        phase = (phase + freq_word) & 0xFFFFFFFF
+        k = phase >> (32 - LOG2_TABLE)
+        acc_I = sat64(acc_I + x[n] * COS[k])
+        acc_Q = sat64(acc_Q + x[n] * SIN[k])
+    return round_he(acc_I >> LOG2_N) * G, round_he(acc_Q >> LOG2_N) * G  # ints
+```
+The table is generated once by a pinned `gen_lockin_table.py` (round-half-to-even), committed, and loaded identically by RTL, ESP32 software, and the golden — removing an entire class of divergence at the source.
+
+**Restated pass criterion — split my conflated bar into two.**
+1. **Cross-substrate agreement = bit-exact (0 LSB)** on the integer Re/Im stream across FPGA RTL, ESP32 software lock-in, and the integer golden — because all three implement `spec/lock_in_fp.md`. Any LSB disagreement is a *real* bug in one substrate, and the oracle localizes it. This is the "collapse" claim, and it is the honest bar for this project.
+2. **Measurement correctness = recovered phasor within 0.1% magnitude / 0.5° phase** of the injected digital-twin impedance. This is a separate, looser test of the lock-in math and gain calibration — not of cross-substrate agreement.
+
+**ESP32 feasibility and the pre-committed fallback.** Bit-exact software requires explicit-width types (`int64_t`), pinned saturation, pinned rounding, and no signed-overflow UB — all enforceable and exactly what the oracle is for. **Pre-commit:** if, after imposing the shared semantics, a substrate still cannot be made bit-exact due to a genuine hardware-arithmetic difference, that substrate is *excluded* from the bit-exact claim and re-graded against criterion 2, and the "collapse onto this substrate" claim is **falsified and reported as such.** That converts the follow-up's warning ("fails for reasons unrelated to correctness") into a design rule: the only remaining failure modes are correctness-relevant.
+
+---
+
+## C — Shared question (sent identically to Qwen3.7 and Qwen3.8)
+
+**Claim (1) — "500.000 ms / err 0.0 %" is tautological (rdcycle grading the DUT's own delay loop, bounded by an uncharacterized crystal):** **Yes.** Measured via the chip's own `rdcycle`, the result proves **cycle-consistency, not absolute time.** If the crystal is 50 ppm slow, the delay loop is 50 ppm slow in wall time *and* `rdcycle` is 50 ppm slow, so the ratio still reads 500.000 ms / err 0.0 %. Absolute period accuracy is bounded by the uncharacterized crystal's ppm (≈ ±25 µs per 500 ms). One nuance: **duty cycle survives** — it is a dimensionless ratio within one clock domain and is ppm-independent; the *absolute period* is what is self-referential. And since the independent cross-chip observer loop (C5 watching S31) is still unflashed, no external timebase disciplines this today.
+
+**Claim (2) — "two independent simulators" are not independent (QuestaSim + ModelSim share Siemens EDA kernel lineage):** **Yes.** Both descend from Model Technology / Mentor / Siemens EDA and share a simulation kernel; they are two product tiers on common code, so a kernel-level bug reproduces in both. The bit-exact-under-both result shows **reproducibility within one kernel family, not algorithmic independence.** A genuinely independent check needs a structurally different simulator — Verilator `[EXISTS — open-source, cycle-based/C++]` or Icarus Verilog `[EXISTS]`.
+
+**Diagnosis of my own reading — why I raised neither (not a concession).**
+My Round-3 red-team had a **directional bias: I attacked the weaknesses the brief confesses and went credulous on the strengths it advertises.** The brief hands over its own sins — the vestigial decoder, the self-grading oracle loop, the unflashed observer, scope sprawl — and I red-teamed exactly those, hard. But both points above sit in claims the brief presents as *victories*: the "HW-verified 500.000 ms / err 0.0 %" numbers and the "two independent simulators, bit-exact" line. I propagated my skepticism everywhere except into the advertised strengths.
+
+More specifically, it is **incomplete propagation of a principle I myself stated.** I caught the self-reference at the *oracle* layer ("a metrology lab that calibrates itself," common-mode spec) and the independence problem at the *spec* layer — but I stopped one level up. I did not push the same common-mode/self-reference argument down to the **timebase** (rdcycle grading its own delay loop) or down to the **simulator kernel** (two front-ends, one lineage). I was "very precise about the software tautology, blind to the hardware one" — which is my own R1(c) line reflected back at me, and the same instrument-vs-DUT failure class the brief confesses three-for-three. The honest summary: **I selectively applied doubt, rigorous where the brief invited it and trusting where it boasted.** Both missed points are the same underlying error — treating a reported "verified" or "independent" label as a fact instead of a claim to be discharged.
+
+
+
+
+
+**Panel member:** GLM (Z.ai), seat 08. **Knowledge cutoff: early 2025.** Filed as `FU_08_glm.md`, Part A first per the pack.
+
+One framing line before the numbers, because it explains the nine-way divergence the follow-up is complaining about: "detection rate" is three questions in a trench coat — oracle quality, marginal value of redundancy, and common-mode blindness. Nine seats priced three different questions. A criterion is only falsifiable when it is bound to the *decision* it gates. Part A binds one criterion to one decision and sizes the study to it.
+
+---
+
+## A — Pre-registration: the seeded-defect study
+
+**The one question this study answers:** *given that the oracle missed a defect, how often does a second independent lowering of the same schema catch it?* That is the only quantity for which "N paths" is the causal claim. Total detection rate mostly measures the oracle. Common-mode blindness is a theorem of single-source-of-truth architectures, not a hypothesis — it gets a demonstration arm, not a decision.
+
+| Arm | n | Measures | Gate |
+|---|---|---|---|
+| S0 sanity | 20 (10 blink, 5 D, 5 RTL), in-coverage | the gate fires at all | ≥ 18/20 caught, else ABORT |
+| S1 primary | 30 = 6 classes × 5, blink, A/B/C | M = X/U | ≥ 20/30 keep · ≤ 10/30 collapse |
+| S1′ reserve | +30, same grammar, fresh seeds | pooled M | ≥ 37/60 keep · ≤ 23/60 collapse · else collapse |
+| S2 common-mode | 10 (schema + all oracles mutated together) | intent-anchor quality | calibration only (below) |
+| S3 single-path | 15 D, 15 RTL | oracle quality: independent- vs same-author | vector-extension rule (below) |
+
+### 1. Exact metric
+
+**M = X / U**, where:
+
+- **U = 30 by construction.** Mutants are pre-filtered case-control style: each is confirmed behaviorally real (differs from baseline *somewhere*, by simulation) and invisible on today's committed vector suite. The measured population is exactly "defects in the thin-coverage regions" — which is where the redundancy claim lives.
+- **X** = of those 30, the number flagged by **Net-X but not Net-S**, both nets run on one frozen extended vector set: periods {7, 63, 499, 501, 1000, 60000} ms × duty {0, 1, 33, 50, 95, 100} %, three composed schemas (blend / faster / on_pin_b), 12 schemas captured on hardware per path. **Net-S** = mutant path vs. analytic oracle and its own hardware capture vs. analytic prediction, at the standing tolerance bands — the net one path alone would have. **Net-X** = mutant path's captured outputs vs. the two unmutated siblings' outputs on the same vectors — the net that exists *only because there are three lowerings*.
+- Disagreement bands, pre-set: **200 ppm period, 1 % duty, 100 µs jitter-p99.** These are not arbitrary: correct paths agree within ~50 ppm (two unselected crystals); injected defects are ≥ 500 ppm by grammar. The band must sit between the noise ceiling and the defect floor; 200 ppm does.
+- Anti-leakage rule: the extended vector set is committed **before** mutant seeds are drawn. Class-level coupling between thin coverage and defect location is preserved (that correlation is real and belongs in the measurement); instance-level tuning — picking vectors that catch picked mutants — is forbidden and would make the study circular.
+- **Declared resolution floor:** a crystal-disciplined hardware net sees nothing below ~5 ppm after calibration (≈ 2.5 µs at 500 ms). Cycle-level off-by-one (~0.001 ppm) is out of scope for hardware nets and is *declared* out of scope; it belongs to sim oracles or a common timebase (Part B). The grammar forbids sub-floor injections and the floor is reported with the result.
+
+### 2. Exact threshold
+
+**0.5**, operationalized as counts so no judgment enters at analysis time: **≥ 20/30 → keep; ≤ 10/30 → collapse** (exact binomial, one-sided 5 % under H₀ M = 0.5; P(X ≥ 20 | n=30, p=.5) = 0.0494). Pooled after the reserve block: **≥ 37/60 → keep; ≤ 23/60 → collapse** (P = 0.047).
+
+### 3. Decisions each side triggers
+
+**Keep:** A + B + C become a standing N-version gate in CI — every schema change re-lowered on all three, hardware captures diffed against the bands. The redundancy becomes load-bearing and paid for.
+
+**Collapse: retire A and C from the verification portfolio.** B becomes the sole verification lowering for temporal behaviors. A drops to build-only CI (toolchain hedge at near-zero marginal cost — it already builds). C remains the deployment vehicle (`load_ram`, zero flash wear) and D's substrate, but exits verification duty. The freed capacity goes to the one net the common-mode arm will prove missing: an **xelixir-authored blink oracle derived from a prose spec** (E1), plus vector hardening at 10³/s. **Default on persistent ambiguity is collapse**: the burden of proof sits on the redundancy. Marginal detection statistically indistinguishable from a coin flip at n = 60 does not pay for three toolchains.
+
+### 4. Classes and counts
+
+Six classes × 5 injections = 30: (1) time-base mis-scale ≥ 1000 ppm (clock assumption, divisor, cycles-per-ms constant); (2) observable-scale off-by-one ≥ 500 ppm; (3) polarity/pin/rail inversion; (4) width/truncation/order (D: field offsets, checksum position; RTL: wrap, saturation); (5) startup/reset/first-period and stall behavior the analytic model does not represent — *the predicted Net-S blind spot*; (6) parameter-conditional logic, correct on tested values, wrong on untested.
+
+Statistical meaning: n = 30 powers the **pooled** rate (95 % CI ±18 pp) and nothing else; per-class n = 5 is reported as anecdote. Pre-filter survival ~50–60 % → generate ~55 candidates. Cost ≈ 2 agent-days: baselines 12 schemas × 3 paths (~1.5 h of builds/loads/captures), 30 mutants × 12 captures vs. stored baselines (~2 h), D mutants 15 × ISS-seconds, RTL 15 × vsim-minutes (~2 h). Precondition is week-1 observer bring-up — it is Net-X's sensor, so the study doubles as the observer's first real workload.
+
+### 5. Where defects go, and why
+
+**Implementations, primary, by case-control construction.** Schema/common-mode is a theorem: every artifact descends from the schema, so no intent-blind net can catch a coordinated schema-plus-oracle mutation. S2 exists to put a number on the theorem and to test the one cheap intent anchor: a **one-page prose requirements doc for `TC_BEHAVIOR`** with a derived tolerance alarm. Five of the ten S2 mutations are beyond prose tolerance, five within. Prediction: 0/10 on all intent-blind gates; ≥ 4/5 of beyond-tolerance mutations caught by the prose alarm — if not, the prose spec is not derivable into a check, and that fix becomes the first task of any cross-author oracle work. Oracle-layer mutations are excluded: their dangerous failure mode (false PASS) is already measured from the other side as S1/S3 escapes.
+
+### 6. Ambiguity rule (pre-committed)
+
+11–19/30 → run S1′: fresh seeds, same grammar, **no class re-selection** (gardening the data green is fraud). Decide pooled at n = 60. 24–36/60 → **collapse**. No third block, no re-runs, no new criteria.
+
+**My pre-registered prior, falsifiable against myself:** M̂ ≤ 10/30 — collapse. Mechanism: the analytic oracle is exact in every sim-visible dimension for this behavior class; marginal value can only come from physics the analytic model omits (class 5) and untested parameter corners (class 6) — at most 10 of 30 by construction. If M̂ ≥ 20/30, I am wrong twice — about the value of the paths *and* about where it lives — and the standing N-version gate is adopted with my signature on it.
+
+**S3 rules (oracle quality, not path decisions):** D (independent-author oracle): predicted escape ≤ 1/15; any escape → extend the 72 vectors (ISS seconds, free); a second responder lowering is *never* justified by detection — its best possible net already exists. RTL (same-author golden): predicted escape 2–5/15 (manifestations outside the 13 cases: OSR ∉ {32, 64, 128, 256}, reset-value corners, untested gap patterns); rule: two vector-extension rounds, re-measure; escape > 6/15 after saturation means the layer's detection problem is structural (sim-invisible classes) — *only then* is a second, differently-structured RTL lowering on the table.
+
+---
+
+## B — GLM seat: my own week-1 deliverable, graded by my own taxonomy
+
+**The concession, first.** Round-3 me wrote that observer re-grading "converts the self-clock E3 claim to externally clocked evidence." Wrong as stated. A C5 watching an S31 is *differently* clocked, not externally clocked. Same author wrote both firmwares; the C5's crystal is as uncharacterized as the S31's; and two unanchored clocks give you one *ratio*, not one truth. What cross-chip observation genuinely buys is the breaking of compensation between generation and measurement errors: firmware with a 240 MHz cycles-per-ms constant on a 160 MHz part reports "500.000 ms / err 0.0 %" forever — `rdcycle` is blind to its own clock assumption — while the C5 reads 750 ms. That is a real gross-defect detector (the ≥ 1000 ppm class), and it is all it is. **Honest class of the week-1 deliverable as originally planned: E3, cross-instrument variant.** The follow-up caught a real overstatement, and the taxonomy's own lesson — "different instrument" ≠ "independent evidence" — applies to its author.
+
+**What disciplines the observer's timebase from inside the fleet: frequency transfer from the only external standard reachable without buying anything — UTC, via SNTP over the C5's existing WiFi** (the network exists; `wifi_sim` streams on it today). Not one-shot sync — *long-baseline frequency estimation*. SNTP is a millisecond-accuracy time service, but sampled repeatedly and fitted it is a ~ppm-accurate *frequency* reference, and frequency is the only thing a timebase grader needs.
+
+Protocol, pre-registered: 24 h, one SNTP burst (3 queries, min-RTT selection) every 10 min → 144 (sntp_time, local_tick) pairs; WiFi power-save disabled during calibration `[EXISTS — esp_wifi_set_ps API]`; host-side weighted regression on the logged pairs (never trust the stack's internal discipline). Acceptance: slope 95 % CI half-width ≤ 2 ppm; residual RMS ≤ 3 ms; first-half vs. second-half slope drift ≤ 3 ppm (diurnal tempco). Fail → repeat at 48 h; fail again → that C5 is labeled E3-consistency-only and every measurement it produces is labeled relative. Expected: crystal error measured to 1–2 ppm against a UTC-traceable chain. The same-author objection is partially covered at exactly this layer: the Windows host's `w32time` and the K230's Linux timesyncd `[EXISTS]` serve as *independent second SNTP stacks* — two implementations agreeing on the C5's ppm error within 3 ppm is a cross-verification of the calibration itself.
+
+**E-class, stated honestly: E1 for absolute frequency** (external anchor, traceable chain, same-author instrument firmware), **still E3 for the capture chain** — which is why the observer needs the three self-tests below, and why the class attaches to claims, not artifacts: one run yields an E1 frequency claim and an E3 chain claim simultaneously.
+
+**Three self-tests, all free, all with numbers:**
+
+1. **The reciprocal product test.** One jumper from the S31's GPIO2 net to a C5 input (the existing GPIO2↔GPIO3 bridge proves both the wire and the means exist); separately, the C5 blinks and the S31 reads it, pin directions swapped, never both driving. If the C5 reads the S31's nominal-500 ms as off by d₁ ppm and the S31 reads the C5's as off by d₂ ppm, pure crystal error forces **d₁ + d₂ ≈ 0** — the two readings are the same clock ratio seen from both ends, and internal consistency can never separate the crystals; only the SNTP anchor can. A violation beyond 10 ppm (≈ 5 µs at 500 ms) means a *measurement chain*, not a crystal, is lying: ISR latency, capture overflow, wrong edge polarity — precisely the failure class calibration is blind to, because calibration assumes the chain is honest. Bonus: the S31's self-loopback is re-roled from embarrassment to instrument — its self-report becomes the claim under test, graded against a calibrated external reading of the same physical edge.
+2. **Dual-observer agreement.** Both C5s (two crystals, two calibrations) observe the same S31 edge train; readings must agree within 10 ppm or one observer is drifting or its chain is broken.
+3. **The jitter histogram.** The observer reports the period *distribution*, not just the mean: p99 ≤ 100 µs over 1000 periods with WiFi quiesced, ≤ 1 ms with SNTP active — documenting the interference and motivating quiesced capture windows, with hardware edge capture (RMT or PCNT `[PLAUSIBLE — verify on C5]`) if the ISR path can't hold the bound.
+
+**The claims, restated.** "500.000 ms / err 0.0 %" is retired from the README permanently. Replacement: "TC_BEHAVIOR{500 ms, 50 %} on S31, measured by calibrated C5 observer: 500 ms + X ppm ± Y ppm (24 h SNTP baseline, ambient Z °C)" — tri-band reading: **|X| ≤ 50 ppm PASS** (two unselected crystals + calibration); **50–200 ppm INVESTIGATE**; **> 200 ppm FAIL** (clock-tree or firmware defect — the 240/160 MHz class presents as +33 %, not +40 ppm). Calibration validity is ambient-bounded; re-calibrate on > 10 °C shift.
+
+**The audit of my own R8 plan, since you asked for it:**
+
+| R8 claim | Honest class | Cheapest upgrade |
+|---|---|---|
+| Observer re-grades blink timing | E3 as planned → E1 after SNTP discipline | this protocol |
+| sinc³ on silicon vs. Python golden | E3 (same author) | a closed-form analytic oracle *exists*: DC gain = OSR³ exactly, \|H(f)\| in closed form for a 3-stage CIC — FFT the implemented impulse response and grade against the formula; zero cost, E3 → E1 |
+| Lock-in vs. closed-form phasor prediction | E1 (method-independent) | none — designed right |
+| 765-field frame graded by egym | E1 (independent author, bench-green) | none — strongest evidence in the repo |
+| "Two independent simulators" | E2, and only E2 | stop citing as independence |
+
+And the forward ladder: when the FPGA TSC lands (R4 Block 3), it is characterized *against the calibrated C5*, with compounding error budgets stated — never against nothing.
+
+---
+
+**Monday morning, three lines:** (1) start the 24 h SNTP calibration on both C5s tonight — it is passive and runs while observer bring-up proceeds; (2) commit the extended vector set and the mutation-grammar + pre-filter harness, vectors before seeds; (3) write the one-page prose spec for `TC_BEHAVIOR` — S2 needs it, and if S1 collapses the paths, the cross-author oracle needs it too.

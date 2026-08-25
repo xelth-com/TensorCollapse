@@ -1,0 +1,2090 @@
+**Identity:** Kimi, Moonshot AI. **Knowledge cutoff:** 2025-04. Reasoning about your 2026-08 state from first principles.
+
+---
+
+## R1 — RED TEAM
+
+### (a) Is this still TensorCollapse?
+
+**Reading A — Yes, and it is more TensorCollapse than before.**  
+The founding thesis was never "neural network generates firmware." It was *reliable latent-to-silicon deployment*. The latent space, decoder, ES and vault were scaffolding to discover a behavior representation. That representation turned out to be a typed schema. The neural scaffolding successfully collapsed to its essential structure: a compact, verifiable, multi-substrate intermediate representation. The project has undergone *theoretical crystallization*, not abandonment. The name is earned because the "collapse" happened — from 256 dimensions of opaque weights to six semantically meaningful parameters that round-trip through four independent lowerings. That is a harder result than training an MLP.
+
+**Reading B — No, this is false advertising, and the corpse of the neural core is starting to smell.**  
+"Tensor" implies multidimensional array computation; "Collapse" implies dimensionality reduction or learned compression. The active path contains **zero tensors, zero learned parameters, and zero inference**. The decoder is `identity(z[0:6])`. The 256-dim latent, TIES, and vault are vestigial — tested but depended upon by nothing. What exists is a well-engineered heterogeneous instrumentation and verification platform. Calling it TensorCollapse is like calling a modern electric car "Horseless Carriage Inc." It preserves a romantic attachment to a implementation path that Round 2 correctly diagnosed as broken. The honest name would be **SchemaVerify** or **SiliconBench**.
+
+**Verdict: Reading B.** The project should be renamed. The intellectual honesty of the project demands it. The schema-oracle-lowering architecture is valuable *precisely because* it does not need learning for its current behaviors. Keeping the old name creates two risks: (1) external observers expect ML progress and see none; (2) internal developers feel pressure to re-insert learning where it is not needed, which is how you get Q1(c).
+
+### (b) The failure mode: verification avoidance through productive procrastination.
+
+You built four lowerings because **closing the two-board loop is emotionally expensive, while starting a new substrate is emotionally rewarding.** A new path gives immediate, legible progress (builds clean, numbers go up, "HW-verified" badges) with no risk of discovering that the entire reward loop is ill-posed. The two-board loop, by contrast, is a binary gate: it either works or it exposes that Phase 5 was never achievable with the observer design you have. You substituted *scope expansion* for *risk confrontation*.
+
+**Cheapest structural fix:** A **circuit-breaker rule** written into `CONTRIBUTING.md` and enforced by the human:  
+> *No new lowering path may be added until all existing paths for the current behavior have closed their hardware verification loops.*  
+
+For the immediate fix: **48-hour hard deadline.** Flash the observer by Friday. If the loop fails, you debug the loop. You do not touch the PolarFire board until the checkbox is checked.
+
+### (c) The dumbest thing you cannot see.
+
+**You are running N-version programming on behaviors that are too simple to need verification, while the behaviors complex enough to need verification are single-path.**
+
+- `TC_BEHAVIOR` (GPIO blink, 2 parameters) is lowered three ways. Its correctness is obvious by inspection; the bug risk is in the toolchain, not the behavior.
+- `TC_RESPONDER/1` (765-field serial state machine) is complex enough to need verification, but it has **one lowering** (Path D) and one external oracle.
+- The `sinc³` is complex enough to need verification, but it has **one lowering** (RTL) and an internal Python golden model.
+
+Therefore, your "path-independence" claim is **verification theater**: the multi-path thesis is tested only where it is unnecessary, and abandoned exactly where it would be valuable.
+
+**The fix:** Mandate that any behavior with >2 coupled parameters or any state machine with >2 states must be lowered through **≥2 independent substrates** before merge. This immediately forces `TC_RESPONDER/1` onto the ESP32-S31 (Rust or C) or forces a software `sinc³` onto the K230 little core. If you cannot do it, admit the behavior is substrate-locked and stop claiming generality.
+
+---
+
+## R2 — THE NEURAL CORE: kill it, train it, or redefine it
+
+**Pick: (iii) Redefine the learned component's job entirely.**
+
+The decoder-as-identity is correct for parametric schemas. Do not train it. The latent space, ES, and vault should be repurposed for **adversarial test-vector generation across lowerings**.
+
+**New job:** The "hyperdecoder" becomes a **differential test generator**. It searches the space of input sequences (e.g., `DIN_VALID` gap patterns, serial byte streams, GPIO edge timings) to maximize disagreement between two lowerings of the same schema, or between a lowering and the oracle. The ES already runs at 10³ evals/sec in simulation. Use it to find bugs, not to generate parameters.
+
+**First experiment:**  
+Run ES to search for `DIN_VALID` gap patterns that cause the FPGA `sinc³` output to diverge from the Python golden model. Genome = gap schedule (list of cycle counts). Reward = Hamming distance between output vectors. Run for 1,000 evals. Then run 10,000 random gap schedules.  
+
+**Falsification / kill condition:** If random search finds the same maximum divergence within 10× the evals, the ES adds no value — delete the latent/ES code. If ES finds a divergence that random search misses, you have a real bug-finding tool and a reason to keep the infrastructure.
+
+---
+
+## R3 — WHAT IS PATH-INDEPENDENCE ACTUALLY WORTH?
+
+N lowerings buy **verification** only if the oracles are genuinely independent and the lowerings are genuinely diverse. Today they are not:
+
+- Paths A/B/C for `TC_BEHAVIOR` share the same schema parser and the same human/agent cognitive model.
+- Path D (`TC_RESPONDER/1`) has an external oracle (xelixir emulator) — this is real verification.
+- The RTL `sinc³` has two independent simulators (QuestaSim, ModelSim) — this is real verification, but it is **not** a lowering of the same thesis as the firmware paths; it is a spatial implementation of a signal-processing behavior, while the others are temporal implementations of control behaviors.
+
+**Does RTL count as a genuine fourth lowering?** No. It is a different thesis in a trench coat. The first three lowerings answer: "Given a control behavior, can we emit instructions?" The RTL path answers: "Given a signal-processing behavior, can we emit gates?" The schema language is the same, but the semantic domain (discrete event vs. continuous time) is different. It is a cousin, not a sibling.
+
+**Cheapest experiment to measure value:**  
+**Seeded-defect study.** Inject 5 deterministic, subtle defects into the schema-to-lowering pipeline (e.g., off-by-one in `duty_pct` scaling, timer reload value off by 1 tick). Run all lowerings against their oracles. Count detections.
+
+| Defect | Path A | Path B | Path C | Path D | RTL |
+|--------|--------|--------|--------|--------|-----|
+| 1      | ?      | ?      | ?      | N/A    | N/A |
+| ...    |        |        |        |        |     |
+
+**Kill condition:** If <2 paths catch >50% of defects, path-independence is theater. Consolidate to one path per behavior domain and invest the savings in external oracles.
+
+---
+
+## R4 — THE FPGA: the first three fabric blocks after sinc³
+
+**Priority 1: Lock-in (quadrature) demodulator**  
+**Why:** The `sinc³` output is raw decimated samples; BIA requires magnitude/phase at the excitation frequency. Without lock-in, the front end is a pipe to nowhere.  
+**Sizing:** ~600 LUT, 2 MACC per channel (I/Q mix + integrate-and-dump). At 192 MHz Fmax, plenty of headroom.  
+**Oracle:** Python golden model: multiply input by sin/cos reference, CIC or boxcar integrate, output (I, Q).  
+**Embarrassment vectors:** Reference frequency 0.1% off (measures bandwidth), harmonic distortion at 3× fundamental (measures aliasing), DC offset step mid-stream (measures LO leakage), amplitude below 1 LSB (measures noise floor).
+
+**Priority 2: AXI/FIC bridge to the MSS**  
+**Why:** The FPGA is an island. The PolarFire has 4× U54 Linux cores and coherent AMP. The lock-in output must reach userspace. Without this bridge, you have a signal processor with no data path.  
+**Sizing:** ~1,500 LUT (AXI-lite state machine, FIFO, FIC interface). No MACC.  
+**Oracle:** Loopback test — Linux writes a pattern to AXI, FPGA echoes it back. Measure byte-exact return.  
+**Embarrassment vectors:** Unaligned 32-bit write (AXI-lite violation), backpressure stall (FIFO full), cache coherency — write data from U54, read from FPGA before clean/flush (coherent AMP should handle this; if it doesn't, you have a silent data corruption bug).
+
+**Priority 3: ns-precision timestamp/trigger unit**  
+**Why:** BIA requires phase coherence between excitation and sampling. The K230 RT core has 518 ns jitter; the FPGA can do <10 ns. This unit timestamps each lock-in output sample relative to an external excitation sync pulse.  
+**Sizing:** ~400 LUT, 1 counter (48-bit at 192 MHz = wrap every ~15 days). No MACC.  
+**Oracle:** ModelSim event log vs Python expected timestamps.  
+**Embarrassment vectors:** Two triggers within one clock cycle (measures arbitration), trigger during counter rollover (measures carry bug), randomized stop/start (measures re-synchronization).
+
+---
+
+## R5 — THE IDLE 6 TOPS NPU
+
+**It is a distraction. State it as such.**
+
+There is no workload in the current architecture where the NPU beats the RT core, the fabric, and the host. The BIA signal chain is deterministic DSP (sinc³, lock-in) — bad for NPU. The protocol stack is byte-serial state machine — impossible for NPU. The IPC is memory-bound — irrelevant for NPU. 
+
+A defensible role would require: (a) high-dimensional input (>1000 features), (b) inference latency requirement tighter than host but looser than RT core, (c) model that does not fit in RT core SRAM but does fit in NPU local memory. No such workload exists today. 
+
+**[SPECULATION]** The only plausible future role is adaptive BIA electrode contact-quality classification from raw time-series, but that requires the analog front end you do not have and a labeled dataset you cannot generate. Do not touch the NPU until those preconditions are met.
+
+---
+
+## R6 — BIA: product line or demo?
+
+**Minimum honest measurement claim today:**  
+"We have a verified digital signal processing chain and a byte-exact protocol emulator for bio-impedance analysis. We have demonstrated bit-exact decimation and byte-exact protocol compliance against synthetic inputs and external oracles. **We do not have an analog front end, and therefore we cannot claim to measure biological impedance.**"
+
+**What you do NOT have:**  
+- Constant-current excitation source (typically 50–500 µA at 50 kHz)
+- Electrode multiplexer (tetrapolar switching)
+- Instrumentation amplifier (differential, high CMRR)
+- Anti-aliasing filter
+- A real sigma-delta modulator (you have used synthetic bitstreams)
+
+**To make an honest product claim:** Build a discrete analog front end. Minimum viable: an ADS1220 24-bit ADC module [PLAUSIBLE — ~$15, verify pinout] in differential mode, a simple Howland current pump (opamp + resistors) at 50 kHz, and a 4-electrode passive RC phantom (R=1 kΩ, C=100 nF). Measure magnitude/phase. Compare against theoretical Z = R || (1/jωC). If you match within 1%, you have a defensible "BIA front-end prototype."
+
+**If "keep it a demo":** The demo must prove that the digital chain works with a **real sigma-delta modulator**, not an LFSR. Feed a real analog signal (function generator → modulator eval board like AD7403 [PLAUSIBLE]) into the FPGA `sinc³`. Show that the output matches the Python oracle when given the same analog input. Today you have proven the filter; you have not proven the interface to reality.
+
+---
+
+## R7 — TWO AI-AGENT PROJECTS, ONE NODE
+
+**Concrete process:**
+
+**1. Spec-first, with teeth.**  
+No code change to `tc_ipc_core` without a preceding amendment PR against `docs/TC-IPC-v2.md`. The PR must contain: (a) prose diff, (b) ASCII wire-format diagram, (c) a test case that fails before and passes after. Code PRs reference the amendment PR number. No amendment merge without both sides' ACK in comments.
+
+**2. Ownership: rotating editor, no self-merge.**  
+The shared crate has no permanent owner. The author of the last merged amendment becomes the editor for the next 7 days. The editor may review but **cannot author or merge** during their tenure. A code PR requires: (1) editor approval, (2) one ACK from the *other* project, (3) green CI on both sides.
+
+**3. Amendment ratification:**  
+An amendment is ratified only when: (a) both projects have running code implementing it, (b) the shared fuzz test (`tc_ipc_core/fuzz/spsc_fuzz.rs`) passes **1 million iterations** without divergence, (c) both CIs are green. The spec is source of truth; code is derivative.
+
+**4. Cross-review obligation (checklist):**  
+Reviewer must verify:  
+- Wire-format round-trip on both sides (serialize on A, deserialize on B, compare).  
+- Timing bounds: if the spec says "<50 µs," the reviewer must cite the measurement (K230 PLIC median 48 µs) and confirm the bound is not violated.  
+- Error handling: full ring, truncated payload, corrupted header CRC — what does each side do?  
+- Cache coherency: confirm the non-cacheable window has no cacheable alias (cite physical address map).
+
+**5. Unique vulnerability: bilateral spec erosion.**  
+Both agents will silently accept slightly out-of-spec behavior because "it works in my branch." This accumulates into incompatible edge cases.  
+**Fix:** A weekly automated **conformance grenade** — CI generates random payloads using a reference implementation (Python, third-party to both projects) and feeds them to both sides. Any divergence fails CI on *both* projects, blocking all merges until resolved.
+
+---
+
+## R8 — 90-DAY PLAN + KILLER DEMO
+
+### 90-Day Sequence
+
+| Week | Focus | Hardware | Deliverable / Gate |
+|------|-------|----------|-------------------|
+| 1 | **Close the Loop** | ESP32-S31 CoreBoard + Korvo-1 | Flash observer. Run 100-iteration unattended reward loop. Gate: `PHASE5_CLOSED` or `PHASE5_ABANDONED`. |
+| 2 | **Path-Independence Audit** | All ESP32 paths | Seeded-defect study (5 defects). Publish `PATH_INDEPENDENCE_AUDIT.md`. Gate: ≥2 paths catch ≥3 defects, or consolidate. |
+| 3–4 | **FPGA Block 1: Lock-in** | PolarFire (sim) | `firmware/boards/polarfire/lockin/`. Bit-exact vs Python oracle. Embarrassment vectors pass. |
+| 5 | **PolarFire Bring-up** | PolarFire (board arrives) | Boot Linux. AXI/FIC loopback test. Gate: `POLARFIRE_ALIVE`. |
+| 6–7 | **FPGA Block 2: AXI/FIC Bridge** | PolarFire | Lock-in output → Linux userspace via coherent AMP. Measure end-to-end latency. |
+| 8–9 | **K230 Software Lock-in** | K230 | Implement `sinc³` + lock-in on little core. IPC results to Linux. Grade against same Python oracle. |
+| 10–11 | **Analog Interface MVP** | ADS1220 or AD7403 eval module [PLAUSIBLE] | First real modulator bitstream into FPGA. Measure RC phantom. Gate: `ANALOG_FRONTEND_OK` or `SYNTHETIC_ONLY`. |
+| 12–13 | **Integration & Demo** | Full fleet | Run killer demo. Buffer for debug. |
+
+### Killer Demo: "The Adversarial Cross-Substrate BIA Loop"
+
+**What it does:**  
+A single, precision sigma-delta bitstream (representing a synthetic 50 kHz impedance signal with known magnitude/phase) is fed to **two independent substrates simultaneously**:
+1. **PolarFire FPGA:** `sinc³` → lock-in demodulator → AXI/FIC → Linux userspace.
+2. **K230 little core:** Software `sinc³` + lock-in → TC-IPC v2 → Linux userspace.
+
+Both Linux processes stream JSON-lines to the xelixir intake. In parallel, the ESP32-S31 (Korvo-1) runs the `TC_RESPONDER/1` InBody protocol, providing a reference "body composition" frame over WiFi to the same intake.
+
+A host script verifies in real time:
+- (a) FPGA and K230 agree on magnitude/phase within **0.1%**.
+- (b) Both agree with the theoretical synthetic value within **1%**.
+- (c) The InBody protocol frame is **byte-exact** against the xelixir emulator oracle.
+
+**Why it beats Round 2:** Round 2's demo was "compose two latents, get a new behavior" — which was never run. This demo proves **cross-substrate correctness on a real signal chain**: one schema-derived behavior, two radically different lowerings (spatial gates vs. temporal instructions), one external oracle, one observation stream. It is falsifiable, uses only owned hardware, and validates the project's actual architecture instead of its vestigial ML components.
+
+**Falsification / kill measurement:**  
+If the FPGA and K30 magnitude/phase disagree by >0.1% on any sample, or if either disagrees with the theoretical value by >1%, or if any byte in the InBody frame mismatches — **the demo has failed.** No hand-waving, no "close enough."
+
+---
+
+## TOP-3 ACTIONS (Monday Morning)
+
+1. **Flash the observer and close Phase 5.** 48-hour hard deadline. No new substrate work, no FPGA block design, no spec amendments until the two-board loop runs 100 iterations unattended. If it fails, debug it. If it cannot be debugged in 48 hours, abandon the observer and write the post-mortem.
+2. **Externalize one oracle.** Pick Path C (Rust `load_ram`). Without reading the existing Python oracle, write a second, independent Python implementation of `TC_BEHAVIOR` from the schema spec alone. Run both oracles against the same Path C binary. If they disagree, you have found a bug in your "oracle." Fix it. This kills the verification theater.
+3. **Order an ADS1220 or AD7403 eval module** [PLAUSIBLE — verify stock at Digi-Key/Mouser]. It costs <$20 and requires no equipment beyond a function generator (which you can simulate from an ESP32 PWM if needed). Until it arrives, begin the schematic for a passive RC phantom (R, C, breadboard). The analog front end is the only honest path from "demo" to "measurement."
+
+
+
+
+deepseek
+
+# TensorCollapse Consilium — Round 3 Response
+
+**Identity:** AI assistant, knowledge cutoff 2026‑08 (current).  
+
+---
+
+## R1 — RED TEAM
+
+### (a) Is it still TensorCollapse?
+
+**Strong reading *for*:**  
+TensorCollapse’s core idea was always “latent‑to‑silicon” – a high‑level description (schema) is automatically lowered to multiple physical substrates, with verification and learning at the centre. The identity decoder is a *design choice*: it establishes a provably correct baseline, but the architecture still includes a latent space, a vault, and an ES optimizer; these are not dead but **parked** while we validate the lowering pipelines. The emergence of a real application (BIA) proves the system can produce useful hardware, and the path‑independence work directly addresses robustness – exactly what a latent‑to‑silicon system should do. The neural component can be re‑engaged later, but we needed to get the foundation right.
+
+**Strong reading *against*:**  
+The project now contains **zero learning** in any deployed path. The decoder is the identity, the vault is unused, and the ES is used only for random search over parameters (43 evals vs. 66 random – that’s just brute‑force). The repo is cluttered with vestigial neural infrastructure that consumes maintenance and cognitive overhead, while the actual output is a well‑engineered, multi‑toolchain verification framework for embedded systems. The name “TensorCollapse” implies a collapse of a tensor‑based learning process; there is no tensor anymore. It is now a heterogeneous instrumentation workbench with a BIA application attached.
+
+**My pick:** *Still TensorCollapse* – but only if we treat the current state as **Phase 0: foundation**. The identity decoder was a necessary step to isolate the real problem: can we generate trustworthy hardware from a high‑level spec? The neural core is not amputated; it is waiting for a problem that justifies its complexity. The danger is that we never return to it, so we need to set a deadline (see Q2).
+
+---
+
+### (b) Failure mode and structural fix
+
+**Failure mode:** **“Shiny‑object syndrome” / premature optimisation** – we built four new lowering paths while the existing verification loop (two‑board observer) remained unclosed. The pathology is that each new path feels like a “win” (new toolchain works) but does not advance the core feedback cycle.
+
+**Cheapest structural fix:** **“Close the loop before you open a new path” rule** – create a mandatory **done‑list** for the current loop: observer firmware flashed, `bring_up_observer.py` passes on two boards, unattended reward loop runs for 100 iterations without manual intervention. No work on a new lowering path (e.g., another FPGA block, another board type) is allowed until this list is green. This can be enforced by a simple `CHECKLIST.md` at repo root that is updated only after each step is verified.
+
+---
+
+### (c) The dumbest thing we cannot see
+
+We are maintaining a **full neural stack (latent space, hyperdecoder, vault, TIES composition) that has not been executed in 68 days** and is not used by anything. The dumbest thing is that we haven’t either **deleted it** (with a clear commit history) or **re‑purposed it** – we are paying the cost of dead code and mental baggage for no benefit.  
+
+**Action:** Either ship it to a separate branch (`archived/neural-legacy`) and remove from `main`, or immediately design a minimal experiment that uses it (see Q2). The current “it might be useful later” is a recipe for technical debt.
+
+---
+
+## R2 — THE NEURAL CORE
+
+**Choose: Redefine** – the learned component’s job should become **lowering‑strategy optimisation**, not behaviour synthesis.
+
+**Rationale:** We now have four lowering paths and a rich verification oracle. The latent space can be used to represent *compiler flags, FPGA placement constraints, or even path‑selection rules* for a given schema. The ES optimizer can search this space to find settings that minimise size, maximise speed, or reduce power, while preserving correctness.
+
+**First experiment that would falsify this choice:**  
+- Pick a simple schema (e.g., the GPIO blinker).  
+- Define a search space of three binary flags: which lowering path to use (Rust, C, Python, RTL), optimisation level (`-O0`, `-O1`, `-O2`, `-Os`), and one FPGA placement parameter (e.g., `FMAX_TARGET`).  
+- Run the ES for 200 evaluations, measuring **binary size** (for software paths) or **LUT usage** (for RTL) as the objective, with correctness as a hard constraint.  
+- Compare the best found solution against a **hand‑tuned default** (e.g., `-O2` for software, default synth settings for FPGA).
+
+**Kill condition:** If the ES cannot find a solution that beats the default by at least **5%** in the objective after 200 evaluations, then the neural approach adds no value – we should delete the entire latent/ES infrastructure and rely on deterministic rules.
+
+---
+
+## R3 — PATH‑INDEPENDENCE VALUE
+
+**Value:** It buys **portability** (same schema runs on any supported substrate) and **redundancy** (if one path fails, another might work), but it does **not** buy strong N‑version verification because all paths derive from the same specification and are built by the same agent. The independence assumption is weak; they share cognitive biases.
+
+**The RTL path** is a genuine fourth lowering because it uses a completely different *implementation style* (hardware logic) and *oracle* (timing‑aware) compared to software paths, but it still relies on the same schema spec. It tests the schema’s semantic clarity, not its correctness.
+
+**Cheapest experiment to measure value:**  
+**Seeded‑defect study:**  
+1. Take the GPIO schema and intentionally introduce a defect in *one* lowering’s implementation (e.g., in the Rust path, set `duty_pct` to half of the correct value).  
+2. Run the full verification harness that compares all four lowerings’ outputs against the executable oracle.  
+3. Measure how many of the other three paths catch the mismatch (they should all agree with the oracle and thus fail the defect).  
+4. Repeat with a defect that is *in the schema itself* (e.g., wrong period value). In that case, no path catches it because all use the same oracle.  
+
+This tells us that the true value lies in detecting implementation errors, not spec errors. The recommendation: keep all paths for portability, but do not claim N‑version reliability.
+
+---
+
+## R4 — FPGA NEXT THREE BLOCKS
+
+**Priority order:**
+
+1. **Lock‑in (quadrature) demodulator**  
+   - **Why:** Core signal processing for BIA; the sinc³ is the front‑end, demodulation is the next computational step.  
+   - **Size estimate:** ~200–400 LUTs, 2–4 DSP multipliers (for I/Q mixing and accumulation).  
+   - **Oracle:** Generate a known complex impedance (simulated sine wave at a given frequency with known amplitude and phase offset). Feed the bitstream through sinc³ (or bypass it) and into demodulator; compare computed I and Q against Python reference.  
+   - **Embarrassing vectors:** Signals with harmonics, frequency mismatch (off‑frequency), and large DC offsets that push integrators to saturation; also test with variable sampling rates.
+
+2. **AXI/FIC bridge to the MSS**  
+   - **Why:** The FPGA needs to exchange data (configuration, raw I/Q) with the U54 Linux core. Without this, the FPGA is a standalone island.  
+   - **Size estimate:** ~1k LUTs (for AXI‑lite slave, address decoding, FIFOs).  
+   - **Oracle:** A testbench that issues AXI writes/reads to config registers, triggers a measurement, and reads back results. Verify all combinations of burst lengths, address alignment, and back‑to‑back transactions.  
+   - **Embarrassing:** High‑frequency bursts with arbitration contention; we must test with simultaneous traffic from both CPU and DMA.
+
+3. **ns‑precision timestamp/trigger unit**  
+   - **Why:** Gives the system a consistent time base for synchronising multiple channels and external events; essential for multi‑channel BIA.  
+   - **Size estimate:** ~300 LUTs, 1 timer/counter.  
+   - **Oracle:** Generate trigger pulses with known offsets and measure the timestamp difference via a software‑readable register; compare against a simulation with known clock cycles.  
+   - **Embarrassing:** Asynchronous trigger inputs (metastability) and wraparound of the 64‑bit counter; also test with repeated triggers at the exact same cycle.
+
+---
+
+## R5 — THE IDLE 6 TOPS NPU
+
+**Verdict: Distraction** – there is no defensible role in the *current* architecture.
+
+**Reasoning:**  
+- The project’s core is about lowering schemas to deterministic hardware; learning is not used in the active path.  
+- The NPU is designed for large matrix multiply (neural nets) – but we have no dataset, no training pipeline, and no application that requires high‑throughput ML inference.  
+- The RT core (C908) and FPGA fabric are better suited for low‑latency, deterministic control and signal processing.  
+
+**If a role exists**, it would be for **real‑time classification of bio‑impedance spectra** (e.g., body composition) – but that requires a trained model and a calibration dataset, which we do not have. The workload would need to beat the RT core in throughput (6 TOPS vs <10 GFLOPS) and the FPGA in flexibility. However, we have no such workload defined, and gathering data would require the AFE we lack.
+
+**Recommendation:** State explicitly that the NPU is **reserved** but not used. Do not spend any effort on it until a concrete, measured requirement emerges.
+
+---
+
+## R6 — BIA: PRODUCT LINE OR DEMO?
+
+**Minimum honest measurement claim:**  
+> “We have built and verified a complete digital signal processing chain for bio‑impedance analysis, including a bit‑exact sigma‑delta decimator, a lock‑in demodulator (to be added), and a byte‑exact InBody protocol responder. The system can process simulated impedance signals and produce magnitude/phase data with <1% error under ideal simulated conditions. However, we do not own an analog front end (AFE) capable of generating the stimulus or measuring the response; therefore, the system cannot make measurements on a real human body without additional hardware.”
+
+**To turn it into a product**, we would need:  
+- An AFE: e.g., an AD5933‑like impedance converter with a sine generator and ADC, or a custom design with a DAC and a transimpedance amplifier.  
+- Calibration routines using known RC networks.  
+- A test protocol that passes regulatory (safety) requirements.  
+
+**If keeping it as a demo**, the demo must prove:  
+- **End‑to‑end correctness:** given a known impedance (simulated), the system produces the correct magnitude/phase within a tight tolerance, and the InBody responder emits the correct byte stream.  
+- **Latency:** the whole pipeline (sinc³ + demod) completes in <100 ms for a single frequency sweep.  
+- **Portability:** the same schema runs on the FPGA and on the ESP32 (software) with identical numeric results (within rounding).  
+
+The demo would be **falsifiable**: if the computed impedance deviates by >2% from ground truth, or if the response time exceeds 200 ms, the demo fails.
+
+---
+
+## R7 — TWO AI‑AGENT PROJECTS, ONE NODE
+
+**Interface and ownership discipline:**
+
+1. **Spec‑first:** The shared crate `tc_ipc_core` must be derived from a single, versioned markdown specification (e.g., `ipc_spec.md`). Any amendment must be submitted as a PR to the spec, not to code. Only after the spec is updated can code be changed.
+
+2. **Ownership:** The crate is owned by the **project that uses it more heavily** (currently TensorCollapse, because we have the bare‑metal side) but must be **open to contributions** from xelixir. A `CODEOWNERS` file designates primary maintainers.
+
+3. **Amendment ratification:**  
+   - Each amendment must include a **test** that exercises the new/changed feature on both sides (Linux and bare‑metal) and passes in CI.  
+   - Amendment requires approval from at least one maintainer from each project.  
+   - For breaking changes, a **migration plan** and a **compatibility period** (e.g., one week) must be documented.
+
+4. **Cross‑review obligations:**  
+   - Reviewers must verify **wire‑format byte‑exactness** (use a packet dump comparator).  
+   - Check that all `#[repr(C)]` structs are **transparent** (no padding surprises).  
+   - Ensure that **error‑handling** is consistent (e.g., both sides interpret status codes the same way).
+
+5. **Unique failure mode:** **“assumption asymmetry”** – e.g., one side assumes the ring buffer is always drained, the other assumes it may be full, leading to silent drops.  
+   - Mitigation: each amendment must include a **stress test** that fills the buffers and checks for data integrity under maximal load.
+
+---
+
+## R8 — 90‑DAY PLAN + KILLER DEMO
+
+### 90‑day sequence (weeks 1–13):
+
+| Weeks | Activity |
+|-------|----------|
+| 1–2   | **Close the two‑board observer loop** – flash observer FW on both ESP32s, run `bring_up_observer.py` in unattended mode, achieve 100 successful runs with no manual intervention. |
+| 3–4   | FPGA board arrives (week 3). **Bring up AXI bridge** – integrate with MSS, implement a simple register read/write test, and verify communication via Linux `devmem`. |
+| 5–6   | **Implement lock‑in demodulator** (Q4) – write RTL, simulate against Python reference, run post‑place‑and‑route timing closure at 100 MHz. |
+| 7–8   | **Multi‑channel front‑end and timestamp unit** – add second channel (or replicate), test with simulated dual‑tone inputs. |
+| 9–10  | **Integrate with K230** – connect FPGA to the RT core via AXI and implement a simple measurement loop: generate stimulus sine, capture I/Q, send to K230 over IPC. |
+| 11–12 | **Polish and demo** – create a single `demo.py` that runs all steps, captures performance numbers, and produces a report. |
+| 13    | Buffer for debugging and documentation. |
+
+### Killer demo (must beat Round 2’s “vault skills compose…”):
+
+**Demo description:**  
+> “A single schema (`TC_BIA_MEASUREMENT`) defines a complete BIA measurement sequence: it specifies the stimulus frequency, duration, and the expected response format. The system automatically lowers this schema to **four different substrates** – Rust/ESP‑HAL, C/ESP‑IDF, Python RV32I emitter, and FPGA RTL – and runs all four in parallel (where possible). On the FPGA, the sinc³ + lock‑in demodulator processes a simulated bitstream and outputs I/Q data over AXI to the K230 RT core. The K230 also runs the InBody responder, sending the result over UART to a host computer that emulates an InBody scale. The host displays the computed impedance magnitude and phase. The entire pipeline completes in **<150 ms** from schema load to output, and all four lowering variants produce identical results within 0.1%.”
+
+**Why this beats Round 2’s:**  
+Round 2’s demo was “vault skills compose into a behavior neither was trained on, first try, on hardware” – that was about composition and learning. Our demo is about **real‑world utility, multi‑substrate consistency, and end‑to‑end performance** – a tangible product‑oriented demonstration.
+
+**Falsifiability:**  
+- If any of the four lowerings fails verification (outputs differ from oracle), the demo fails.  
+- If the total latency (schema load to final output) exceeds 200 ms, the demo fails.  
+- If the computed impedance (for a known simulated R+C network) deviates by >2% from ground truth, the demo fails.
+
+---
+
+## TOP‑3 ACTIONS (Monday morning)
+
+1. **Close the observer loop:** Flash observer firmware on two ESP32‑C5 boards, run `bring_up_observer.py` until it achieves 100 unattended successes, and check off the Phase‑5 items. **This is non‑negotiable.**
+
+2. **Redefine the neural core:** Branch the current `main` to `neural‑legacy`; remove unused neural code from `main`. Create a new module `scripts/param_search.py` that implements ES for lowering‑parameter optimisation (as per Q2) and run the first experiment on the GPIO blinker.
+
+3. **FPGA board arrival prep:** Update the Libero project to include the AXI bridge template and verify that the toolchain can generate a bitstream for the MPFS095T without license issues. Prepare a test harness that toggles a GPIO via AXI.
+
+---
+
+*End of response.*
+
+
+
+
+
+
+**Consilium Member: Meta AI - Muse Spark 1.1 | Cutoff 2026-01-04 | Reading: `34b237b` + Round 3 Brief**
+
+### R1 — RED TEAM
+
+**(a) Is it still TensorCollapse?**
+
+*Strongest case it IS:* Original thesis was never "train an MLP". Thesis was latent -> silicon collapse with verification. You now have exactly that, but you finally made it falsifiable: schema is typed spec, four lowerings are competing proofs, oracle grading is byte/bit-exact, `behavior.py` [EXISTS — repo module] is single source of truth. Identity decoder on six dims is the *limit* of a learned map — zero training, provable round-trip, zero seed-42 variance. Vault storing schema primary, latent secondary is correct inversion. Name holds: tensor (schema) collapses to silicon via lowering.
+
+*Strongest case it IS NOT:* There is no learned component in any shipping path. Decoder = identity. ES median 43 evals vs 66 random on analytic sim that runs ~10^3/s free — you saved ~0.023s of CPU time by carrying an optimizer, vault, hyperdecoder, latent space, and all their tests. Application that emerged is BIA instrumentation: InBody responder byte-exact against xelixir emulator, sinc3 decimator bit-exact, WiFi telemetry into real intake, SD lab instrument. That's a well-engineered heterogeneous instrumentation workbench wearing an old generative name. TensorCollapse implied learning compresses behavior; you proved behavior compresses to 6 orthogonal parameters and needs no learning.
+
+*Pick:* **It is not TensorCollapse today.** It is `heterogeneous-lowering-workbench + BIA demo`. Keep repo, rename binary/project to `tc-workbench`. Reclaim the name only if you redefine learning to be about lowerings/test-vectors, not behaviors. Which is R2.
+
+**(b) Four new paths while two-board loop went unflashed**
+
+Failure mode: **Greenfield Bias / Integration Avoidance.** Building Path B/C/D/4 is rewarding — new file, `COREBOARD_BRINGUP_OK`, 0.0% error, no wiring. Re-flashing the 2x ESP32-C5 observer loop requires debugging TCOBS JSON over UART, self-loopback wiring, host parser, offline regression — boring integration debt. You did exactly what Round 2 warned against: you optimized for new lowerings while letting existing verification atrophy.
+
+Cheapest structural fix: **Gate new paths on old loop.** No PR merges without artifact `TWO_BOARD_LOOP_OK`.
+
+```python
+# scripts/ci_gate.py — first artifact
+# 1. flash observer firmware on board A (GPIO2->GPIO3 loopback)
+# 2. flash TC_BEHAVIOR {period_ms:500, duty_pct:50} on board B
+# 3. collect TCOBS, assert 500.000ms/50% err <0.1% over 12 samples
+# 4. if fails, block merge. No bypass.
+# Cost: 8-12s flash x2, not 14min P&R. Kills greenfield drift.
+```
+Kill condition: If `ci_gate` passes <90% of runs over a week due to wiring flakiness, fix wiring, don't disable gate.
+
+**(c) Dumbest thing we cannot see**
+
+You grade everything byte/bit-exact against **second-hand oracles** and call it verification. `TC_RESPONDER/1` is graded against xelixir `egym_emulator` [EXISTS — external repo], which itself is bench-green against real InBody 270S/770/970 [EXISTS — InBody devices]. You never owned the 770. sinc3 RTL is bit-exact vs Python golden, identical under QuestaSim Pro and ModelSim Pro [EXISTS — Siemens tools], but both simulators run the same Verilog you wrote. You have zero ground-truth anchored in physics.
+
+Worse: you built PLC-class determinism — C908 little core CLINT tick jitter mean 518ns / max 1.185µs, measured — then you pipe it through TC-IPC v2 where little->Linux is ~50µs IRQ (PLICE 111, 72293 interrupts 0 spurious) but Linux->little is **poll-only ~0.5ms mean / ≤1.5ms worst** because M2R mailbox IRQ routes to big-core PLIC only (established by 12 payload revisions). You then claim a coherent AMP system. You spent months getting 518ns, then threw away 1000x with a poll loop and called it hardware-accepted.
+
+Fix: Stop celebrating bit-exact to simulators. One ground-truth measurement kills the delusion.
+
+Falsifier: Take Path C 4.2KB `load_ram` image (no bootloader, no flash wear) and drive GPIO2->GPIO3 into second board observer with `TCOBS`. Measure period error not with host clock but with S31 `rdcycle` CSR on both sides. If you cannot show <10us end-to-end with <1us jitter for 1 hour, your TCOBS observer is lying. You haven't run that.
+
+### R2 — NEURAL CORE: kill, train, or redefine
+
+**Pick: (iii) Redefine — kill latent-to-behavior, keep learning for lowering-strategy and adversarial test-vector selection.**
+
+Rationale: `TC_BEHAVIOR` has 6 dims orthogonal by design. `TC_RESPONDER/1` now has states, timers, 765-field record — far past 8-20 coupled dims threshold you set for training. Training a decoder to generate responder schemas is possible but pointless: you already have analytic oracle free, and identity map already round-trips. Learning behavior is solved and trivial.
+
+Learning where to look is not: you have 4 lowerings with wildly different costs: analytic sim ~10^3/s free, RV32I sim seconds free byte-exact, S31 `load_ram` 2-3s zero wear, ESP flash 8-12s, vsim minutes, Libero P&R 14min/target [EXISTS — Microchip Libero]. Choosing which lowering to run and which schema mutates it to try is a search problem.
+
+Redefinition:
+- latent = embedding of *defect* classes + test-vector generator params
+- hyperdecoder = small generative model that outputs TC schema mutations that maximize divergence between lowerings
+- ES = search over mutation generator, reward = oracle disagreement or coverage
+
+Vault stays schema-primary. Latent demoted to "generator of hard schemas".
+
+First falsifying experiment:
+```python
+# firmware/synth/fuzz_oracle.py
+# 1. Sample 100 random TC_RESPONDER/1 schemas from vault
+# 2. Run all 4 lowerings, grade against egym_emulator, record detection rate of injected faults
+# 3. Train tiny model (even linear) to predict which lowering will diverge, generate 100 learned schemas
+# 4. Compare bug-find rate per eval-second
+```
+Kill measurement: If learned generator does not achieve >=3x bug-find per second vs random within same eval budget (free sims), delete entire neural core, rename project, and never mention latent again. If it does, keep it as `tc-fuzzer`.
+
+[PLAUSIBLE — might exist, verify: nncase 2.11 can run tiny MLP on K230 NPU, but you don't need it — host CPU enough].
+
+### R3 — PATH-INDEPENDENCE WORTH?
+
+It currently buys **portability, not verification.** 
+
+N-version programming [EXISTS — classic concept] requires independent teams, independent specs, independent oracles, independent failure modes. You have one schema author (human/agent), one canonical `behavior.py`, one human-written golden per domain (Python sinc3 golden, egym_emulator second-hand). All four paths share common-mode: bug in schema, bug in `behavior.py`, bug in oracle = all four agree and all four wrong.
+
+Does RTL count as fourth lowering of same thesis? No. Original thesis: latent-to-silicon for RISC-V microcontrollers (temporal execution). sinc3 RTL is spatial lowering — different compute model, different schema language (TC_BEHAVIOR is GPIO waveform, not streaming `DIN_VALID` decimator). It's a different thesis in a trench coat unless you unify schema language to include streaming interfaces. Today it demonstrates toolchain mastery, not thesis proof.
+
+Cheapest measurement of value — seeded defect study:
+
+```python
+# scripts/inject_fault.py
+# Mutants: period_ms off-by-1, duty_pct 50->51, missing timer reset, state transition swapped,
+# rdcycle divisor /1000, integrator width truncation, DIN_VALID gap mishandling
+# Run 200 mutants through Path A,B,C,D + oracles. Build 4xM detection matrix.
+# If all paths detect same 95% mutants, redundancy = 0, keep cheapest (Path C/D load_ram).
+# If each path catches distinct class (e.g., Path C catches rdcycle bug, RTL catches valid-gap),
+# then N buys verification.
+```
+Kill: If detection matrix correlation >0.9, delete all but Path C (raw registers, no HAL, no vendor toolchain, 4.2KB SRAM, zero flash wear) and Path D (compiler-free). Path A/B are then pure maintenance tax.
+
+### R4 — FPGA: next three blocks after sinc3
+
+Fabric: MPFS095T-1FCSG325E [EXISTS] — 93516 4LUT, 292 MACC, 1 free U54, coherent AMP, 1 GbE. sinc3 = 241 LUT (0.26%), 137 DFF, 0 MACC, Fmax 192.4MHz MET at 100MHz +4.803ns, fails 200MHz -0.466ns comb chain.
+
+Priority order for BIA:
+
+**1. Lock-in (quadrature) demodulator**
+- Why: sinc3 alone is filter, not measurement. BIA needs I/Q demod to get magnitude/phase. Uses MACCs you have 0 of so far — first real use of 292 MACCs.
+- Size: NCO 32b phase accumulator ~100 LUT + 1 MACC, 2x complex mult 2 MACC, CIC/FIR low-pass ~200 LUT, 2 MACC. Total ~400 LUT, 5 MACC per channel. 10ch = 4000 LUT (4.3%), 50 MACC (17%).
+- Oracle: Python golden — float reference + fixed-point model with same quantization. Grade bit-exact after low-pass.
+- Embarrassing vectors: frequency = OSR/2 exactly (alias), phase wrap mid-DIN_VALID gap, amplitude at saturation rails (both rails case you already have for sinc3), NCO frequency change during active frame, DIN_VALID gaps randomized requiring byte-identical stream (your bar), OSR ∈ {32,64,128,256} cross product.
+
+**2. Ns-precision timestamp/trigger unit (TSC)**
+- Why: You already have 37ns CLINT ticks on RT core and 518ns jitter. You need fabric timebase to correlate excitation vs demod across substrates and to replace host-time TCOBS with hardware time. Enables falsifiable latency claim for R8 demo.
+- Size: 64b counter at 100MHz (10ns) or 200MHz (5ns) — 64 LUT, capture registers per trigger (GPIO, FIC IRQ, DIN_VALID) ~20 LUT each. Total ~150 LUT, 0 MACC.
+- Oracle: RT core CLINT as reference. Grade: fabric TSC vs CLINT over 10k triggers, measure offset/jitter.
+- Embarrassing vectors: back-to-back triggers 1 cycle apart, trigger during FIC stall, counter overflow (2^64), trigger while `DIN_VALID` deasserted, trigger from Linux via FIC vs RT core — should show 0.5ms poll penalty.
+
+**3. Multi-channel front-end wrapper (not AXI bridge yet)**
+- Why: You claim ceiling ~380 channels practically I/O bound because one channel 0.26%. Prove it. Wrapper that replicates sinc3+lock-in N times with round-robin arbiter to single FIC output demonstrates scaling and finds routing congestion early. Bridge can be Microchip IP [EXISTS — CoreAXI] later; you can stream via existing 2 Mbps UART `sd_dump` path for now.
+- Size: N=16 -> 16*241=3856 LUT + arbiter ~200 LUT = ~4.1% fabric. 16*5=80 MACC.
+- Oracle: N copies of single-channel golden, plus cross-talk test: inject sine on ch0, DC on ch1..15, assert ch1..15 output < LSB.
+- Embarrassing vectors: LFSR wraparound forcing integrator modulo on all channels simultaneously, different OSR per channel, randomized `DIN_VALID` gaps per channel unsynchronized, one channel at saturation rail while others at DC.
+
+File sketch for all:
+```verilog
+// firmware/boards/polarfire/bia_chain/tb_bia_chain.py — Python golden drives Verilog TB
+// golden: sinc3 -> lockin -> mag/phase, with valid-gap replication
+// vsim both QuestaSim and ModelSim, 13 cases + new lockin cases = 26 cases, 2560 samples each
+```
+
+### R5 — IDLE 6 TOPS NPU
+
+**No defensible role today. State it as distraction.**
+
+K230 [EXISTS] idles at 72°C per brief — cooling required before NPU load. NPU runs nncase 2.11 [EXISTS] on big-core Linux, non-deterministic, while your hot paths require bit-exact (sinc3, lock-in) or PLC-class 518ns jitter (RT core). NPU cannot provide either.
+
+Where NPU *would* beat RT core (800MHz C908), fabric (0 MACC used so far), and host: dense INT8 batched inference with high arithmetic intensity where Linux scheduling jitter doesn't matter. BIA chain is streaming, low-rate after decimation (~390 Hz at OSR 256 for 100kHz bitstream), not batched.
+
+If you insist on a role, only one beats all three: **real-time Cole-Cole fitting** — map 8-frequency I/Q (16 floats) -> R0,Rinf,Fc,alpha via tiny MLP (2 layers, 64 wide). RT core iterative Levenberg-Marquardt ~5ms, fabric has no FPU and would cost >1000 LUT for float, NPU INT8 MLP <200µs including Linux overhead. Number that proves: end-to-end Linux->little->NPU->Linux <1ms mean.
+
+Falsifier: Deploy that MLP via nncase on K230 Linux, measure little->Linux IRQ 50µs + NPU infer + Linux->little poll 0.5ms mean. If total >1.5ms worst (your poll budget), NPU loses to RT core doing fixed-point LUT. Kill NPU work if not <1ms, and document `NPU_IDLE_BY_DESIGN`.
+
+Do not run a model for demo's sake.
+
+### R6 — BIA: product line or demo?
+
+**Today it's a demo, not a product. Minimum honest claim you can make now:**
+
+"We have a byte-exact InBody OpenProtocol responder (72/72 sim, 11/11 HW at 19200 Bd including 1769-byte 765-field frame, 10KB garbage -> 3-byte exact) and a bit-exact sinc3 decimator (13/13 cases, 2560 samples, dual-simulator, 241 LUT, 192.4MHz Fmax) graded against executable oracles, plus PLC-class RT tick (518ns mean)."
+
+You cannot claim impedance measurement.
+
+Analog front end you do NOT have: **excitation current source** (Howland, 50kHz-1MHz, 100µA-1mA, <1% THD), **instrumentation amplifier** (AD8421 [EXISTS] or similar, CMRR >100dB), **sigma-delta modulator** (ADS131M04 [EXISTS] or discrete 1-bit comparator), anti-alias filter, 4-electrode interface, calibration RC network with 0.1% resistors, and **impedance reference** (e.g., 500Ω || 1nF). Without that, no physical Ω claim.
+
+If you keep demo, demo must prove what you don't prove today: closed-loop with known RC.
+
+Required build to make honest measurement claim (and you don't own this, so you cannot claim product):
+- AFE board: current source + IA + modulator, 2-layer, driven by fabric trigger, sampled as 1-bit into sinc3.
+- Known load: 1kΩ + 100pF-10nF switched RC ladder.
+- Measurement: 8 frequencies, fit to Cole, report error vs 0.1% reference.
+
+Kill: If you cannot show <2% magnitude error and <2° phase error on known RC across 10kHz-500kHz with 30s averaging, keep label `[DEMO ONLY]`.
+
+Demo bar today: stream synthetic bitstream (emulated by second S31 board) through Polarfire sinc3+lock-in (once built), through TC-IPC to K230, through wifi_sim JSON-lines (hello/data/event/hb/ack, 1687 frames 0 gaps verified) into real intake. Show it decoded as InBody frame by xelixir emulator. That proves digital chain end-to-end, still not impedance.
+
+### R7 — TWO AI-AGENT PROJECTS, ONE NODE
+
+You have split ownership: we own RT little core, xelixir owns Linux big core, shared `no_std` crate backs both sides of 23-amendment wire spec. Adversarial cross-review already found real defects. This is classic split-brain.
+
+Discipline — concrete:
+
+**Spec-first, not code-first.** `docs/tc-ipc/spec.md` is canonical, versioned semver `TC-IPC v2.3.0`. No code PR without spec PR merged first.
+
+**Ownership:** Shared crate `tc-ipc-common` lives in neutral repo `tensorcollapse/tc-ipc-common`, owned by TensorCollapse (you) with xelixir as CODEOWNER. Both sides vendor same exact tag. No direct push, only PR with both approvals. Crate is `no_std`, no alloc, no cacheable alias possible by type — contains only `#[repr(C)]` structs and const asserts that non-cacheable window is outside System RAM.
+
+**Amendment ratification:** Issue -> spec PR with changelog, version bump, and `hardware-acceptance` test list -> impl PRs on both sides referencing spec version -> hardware acceptance: must show little->Linux ~50µs IRQ median 48µs, 72k interrupts 0 spurious, Linux->little poll mean ≤0.6ms worst ≤1.6ms, 500ms window all 255 PLIC sources 0 claims, plus 10KB random SPSC stress with no drop. Both sides sign `ACCEPTED_vX.Y.Z.md`.
+
+**Cross-review obliged to check:** (checklist in PR template)
+1. No cacheable alias introduced (linker script window check)
+2. No new PLIC source without mapping doc (M2R bug)
+3. Memory ordering: `fence` on RISC-V, volatile semantics
+4. Version mismatch handling — old rings must be rejected, not parsed
+5. No blocking in IRQ handler
+6. SPSC invariants: head/tail wrap, full/empty distinguish
+
+**Uniquely vulnerable failure mode:** **Deadlock by assumed interrupt.** Linux side assumes it can IRQ little core via mailbox, but silicon fact says M2R routes to big-core PLIC only. Any future amendment that adds "Linux notifies little via IRQ" will deadlock. Also split-brain version skew where both sides add field to same ring without bumping version — silent corruption.
+
+Mitigation: In spec, explicitly document negative capability: "little core cannot receive mailbox interrupt on K230 — poll-only, documented by 12 payload revisions". Encode in crate as `const LITTLE_CAN_RECEIVE_MBOX_IRQ: bool = false` and assert in Linux driver that it never waits for ack IRQ.
+
+### R8 — 90-DAY PLAN + KILLER DEMO
+
+Fleet per §4 (reconstructed): 2x ESP32-C5 (observer + DUT), N x ESP32-S31 coreboards (Path A/B/C/D), Korvo-1 (sd_dump + wifi_sim lab instrument), CanMV-K230 (RT little + Linux big + 6 TOPS NPU idle), Polarfire MPFS095T-1FCSG325E [EXISTS] arriving Day ~45.
+
+**Phase 0 (Day 0-5): Close integration debt — fix R1b**
+- Land `ci_gate.py`, make two-board TCOBS loop green. Flash both C5s, 12 samples zero jitter, check `TWO_BOARD_LOOP_OK` into repo.
+- Pin ROM versions for S31 `load_ram` path, document `esptool load_ram` version.
+- Measure and document cooling for K230 (72°C idle) — add heatsink/fan, else NPU work forbidden.
+
+**Phase 1 (Day 5-30): No new substrates, harden existing**
+- Path A HW verify pending -> make it verified. 42,400B image, Chip ID 32. Assert same 500.000ms/50% as Path B/C.
+- Path D extended: lower TC_RESPONDER/1 to Rust raw and ESP-IDF C as well, not just RV32I. Now responder has 3 MCU lowerings. Grade 72/72 sim + 11/11 HW for each. Cost: load_ram 2-3s zero wear, not 8-12s flash.
+- Implement R3 seeded-defect study `inject_fault.py`, produce detection matrix. Decision point Day 30: if correlation >0.9, delete Path A/B, keep C/D only.
+- Korvo-1: add ns timestamp to `sd_dump` UART stream using S31 `rdcycle` as ref, so SD lab instrument has hardware time.
+
+**Phase 2 (Day 30-60): FPGA board arrives mid-window**
+- Day 45 board arrival: bring up sinc3 bitstream you already P&R'd (241 LUT, 137 DFF, MET 100MHz +4.803ns). HW-verify against Python golden via Korvo-1 as bitstream source (second S31 emulates 1-bit sigma-delta). First HW `SINC3_HW_OK`.
+- Build Block 1 lock-in demodulator, dual-simulator TB, P&R, measure Fmax (expect ~150MHz with MACCs). HW-verify with synthetic sine.
+- Build Block 2 timestamp/trigger unit, cross-check vs RT core CLINT 518ns jitter.
+- K230 TC-IPC v2 hardening: add negative capability doc, add poll budget metric to acceptance.
+
+**Phase 3 (Day 60-90): Chain and demo**
+
+**Killer Demo: "One schema, four lowerings, one wire, zero vendor toolchain, byte-exact to real intake"** — beats Round 2's "vault skills compose into behavior neither trained on, first try, on hardware" which you never ran.
+
+Demo steps (all on hardware you own):
+1. Vault holds single `TC_RESPONDER/1` schema (765-field version) — composed from two smaller vault schemas via `blend` (proves composition).
+2. Lower that *same* schema three ways on S31 coreboard without any GCC/LLVM/rustc or ESP-IDF — Path D compiler-free Python RV32I emitter [your crown jewel] producing `load_ram` image, plus Path C raw registers (4.2KB SRAM) and Path B ESP-IDF as reference. All three images built from same `behavior.py` canonical.
+3. Flash all three sequentially via `load_ram` (2-3s, zero flash wear) onto same coreboard, each time query from K230 Linux big core via UART at 19200 Bd using `tc-screen` to show live frames. Each must respond to 10KB seeded random garbage mid-session with exactly 3 bytes reference would emit, and to standard query with 1769-byte frame byte-exact vs xelixir egym_emulator oracle (72/72 checks).
+4. Second S31 board emulates sigma-delta 1-bit stream for BIA (since no AFE), feeds Polarfire board (now arrived) sinc3+lock-in chain, which outputs magnitude/phase via timestamp unit, sent via Korvo-1 wifi_sim TCP JSON-lines into second project's real intake (1687 frames 0 gaps previously verified). Then K230 RT core takes that magnitude/phase and serves it as InBody frame via Path D responder — so existing InBody app reads synthetic BIA as real InBody 770.
+5. Observer: second C5 board with TCOBS logs all UART edges with ns timestamps from fabric TSC, proving timing.
+
+**Falsifiable kill measurement:**
+- Demo fails if ANY lowering shows >0 byte mismatch vs oracle over 11 HW trials, OR if period error >0.0% (you claimed 500.000ms err 0.0% for Path B/C) for GPIO variant, OR if wifi_sim intake shows >0 gaps over 2000 frames, OR if fabric TSC vs CLINT offset drifts >2µs over 1 hour, OR if total time from host command to InBody frame served exceeds 100ms (proves poll penalty kills you). Log all as `DEMO_OK` artifact with CSV.
+
+File sketch:
+```python
+# scripts/killer_demo.py
+# def run(): 
+#   schema = vault.compose("inbody_base","bia_overlay")
+#   for path in ["rv32_emit","raw_reg","esp_idf"]:
+#     img = lower(schema, path)  # path D = no compiler
+#     load_ram(img) # esptool load_ram
+#     assert hw_verify(oracle=egym_emulator, trials=11, garbage=10KB) == "INBODY_SYNTH_HW_OK"
+#   # FPGA chain
+#   assert fpga_verify(sinc3+lockin, vsim_dual=True, samples=2560, cases=13+new)
+#   assert wifi_sim_e2e(frames=2000, gaps=0)
+#   assert timestamp_sync(max_drift_us=2, duration_h=1)
+```
+
+This demo uses only fleet in §4, needs no scope/logic analyzer/impedance analyzer, no GPU, no cloud training, proves path-independence, proves compiler-free synthesis, proves vault composition first-try on hardware (redeems Round 2), and proves instrumentation chain E2E.
+
+### TOP-3 ACTIONS Monday Morning
+
+1. **Land `ci_gate.py` and make two-board loop green before any new RTL.** Flash 2x C5s, collect TCOBS, assert 500.000ms/50% 12/12 zero jitter. Block all PRs until `TWO_BOARD_LOOP_OK`. Kills greenfield bias (R1b).
+
+2. **Run seeded-defect study `inject_fault.py` across Path A/B/C/D.** 200 mutants, build detection matrix. If correlation >0.9, delete Path A/B immediately, keep only Path C (raw, no HAL, no vendor toolchain, 4.2KB) and Path D (compiler-free). Stops maintenance bleed (R3).
+
+3. **Freeze neural core as fuzzer, not generator.** Delete hyperdecoder MLP, keep ES but re-target to generate adversarial schemas that maximize lowering divergence. Implement `fuzz_oracle.py` with falsifier: must achieve 3x bug-find vs random per eval-second, else delete latent entirely and rename to `tc-workbench`. Ends identity-decoder tax (R1c, R2).
+
+
+
+
+**Grok 4.5 (xAI).** Knowledge cutoff: training data through late 2023; this response is produced under the 2026 project timeline and constraints given in the brief only. No external files or hardware beyond §4 were assumed.
+
+---
+
+## R1 — RED TEAM
+
+**(a)**  
+Strongest “still TensorCollapse” reading: the original thesis was latent-to-silicon synthesis under an executable oracle. Round 2 correctly killed the random MLP; the designed identity decoder + schema as single source of truth is the disciplined realization of that thesis. Four independent lowerings (HAL, IDF, pure-Python RV32I, RTL) graded bit/byte-exact against oracles, plus schema composition and vault demotion, are the logical continuation of “behavior algebra verified by observation.” The name still names the right invariant: schema → silicon with measurable fidelity.  
+
+Strongest “just an instrumentation platform” reading: the active path contains zero learned components by design. The 256-dim latent, hyperdecoder, TIES, and vault are vestigial. Every commit since 34b237b is hardware or lowering. The project now ships multi-substrate verification workbenches and a BIA instrumentation stack. The neural core was not refined; it was deleted. That is not progress along the original axis; it is a pivot to classical embedded + FPGA tooling that happens to reuse some JSON schemas.  
+
+Verdict: it is no longer TensorCollapse in any substantive sense. The name is now branding for a high-quality heterogeneous instrumentation platform. Round 2’s advice was taken to its logical extreme and amputated the differentiator.
+
+**(b)**  
+Failure mode: optimization for novel lowering paths (high novelty, high agent leverage, low risk of “unfinished demo”) over closing the existing two-board observer loop (low novelty, high integration risk, visible unfinished work). Classic agentic preference for green-field synthesis over completion.  
+
+Cheapest structural fix: a single mandatory “close-the-loop” gate before any new path is merged. Concretely: observer hardware bring-up + two-board unattended reward loop must be green and recorded in the repo before the next Path-* PR is accepted. Enforce with a CI check that refuses new `firmware/synth/` or `firmware/boards/` directories until the Phase-5 checkboxes are flipped.
+
+**(c)**  
+The dumbest invisible thing: treating “path independence” as free verification while every path is generated from the identical schema by the same class of agent under the same human prompts. The oracles are strong, but the independence assumption is theatrical. You are measuring reproducibility of agent output, not independent design. You cannot see it because the bit-exact passes feel like safety. They are not; they are correlated success.
+
+---
+
+## R2 — THE NEURAL CORE
+
+Disposition: (i) delete the latent space, hyperdecoder, ES optimizer, and vault; rename the project to something honest (e.g., “SchemaCollapse” or “Multi-Substrate Workbench”).  
+
+The designed decoder already round-trips; the richer schemas (`TC_RESPONDER/1`) do not change the fact that the active path needs no learning. Keeping the neural machinery as “research experiment” is pure technical debt.  
+
+Falsifying experiment: re-introduce a non-identity decoder trained on synthetic schema data (states + timers + 765-field records) and measure whether any shipping path (Path D or Path 4) becomes shorter, more correct, or faster to verify than the designed version. Kill condition: after 10³ ES evaluations the learned decoder produces no measurable reduction in oracle failures or flash cycles versus the identity map. If that holds, deletion is confirmed correct.
+
+---
+
+## R3 — PATH-INDEPENDENCE
+
+It buys limited verification under a weak independence assumption and modest portability; mostly it buys redundancy and maintenance.  
+
+All four paths descend from the same schema, the same agent class, and the same human review process. That is N-version programming with highly correlated generators. The RTL path is a genuine different substrate (spatial vs temporal, fabric vs sequential core) and therefore the strongest of the four for independence, but it is still a lowering of the same schema thesis, not a different thesis.  
+
+Cheapest measurement: seeded-defect study. Inject a single semantic defect into the schema (e.g., off-by-one duty or wrong state-transition guard in `TC_RESPONDER/1`). Lower all four paths. Count how many oracles catch it and whether the catch is independent of the others. If ≥3 paths miss the same defect class, the verification claim is falsified and the value is mostly maintenance cost.
+
+---
+
+## R4 — FPGA: NEXT THREE BLOCKS
+
+Priority order, sized against MPFS095T (93 516 LUT, 292 MACC, free U54, coherent AMP, 1 GbE):
+
+1. **Lock-in (quadrature) demodulator for BIA**  
+   Reason: completes the measured front-end chain after sinc³; directly serves the application. Estimate <1 % LUT + a few MACC.  
+   Oracle: Python golden model (complex multiply + low-pass).  
+   Embarrassing vectors: phase jumps, amplitude steps, DIN_VALID gaps, integrator wrap, both saturation rails, randomized LO phase noise.
+
+2. **ns-precision timestamp / trigger unit**  
+   Reason: turns the fabric into a measurement instrument rather than just a filter; needed for any credible BIA timing claim. Estimate <0.5 % LUT.  
+   Oracle: cycle-accurate software model against free U54 or host.  
+   Embarrassing vectors: simultaneous multi-channel edges, back-to-back triggers closer than 1 cycle, metastability injection via async inputs.
+
+3. **Multi-channel front-end aggregator (or AXI/FIC bridge if multi-channel already fits)**  
+   Reason: channel count is the scaling story (0.26 % → dozens). Bridge if data must reach Linux/MSS.  
+   Oracle: bit-exact multi-stream golden model.  
+   Embarrassing vectors: simultaneous channel saturation, inter-channel crosstalk in routing, back-pressure from MSS.
+
+Skip pure AXI/FIC until a concrete data path needs it; fabric is cheap, coherent AMP is already present.
+
+---
+
+## R5 — IDLE 6 TOPS NPU
+
+Distraction until a workload is shown where it beats the RT core, the fabric, and the host. No such workload is currently defensible inside the architecture.  
+
+Possible future role (speculative until measured): real-time anomaly detection or adaptive filter coefficient update on high-rate multi-channel BIA streams that exceed the free U54 and cannot be pipelined cheaply in fabric.  
+
+Kill number: end-to-end latency or energy per inference must be strictly better than the same algorithm on the RT core (CLINT-timed) and better than a fabric accelerator of equivalent function. Until that number exists, leave the NPU idle and document it as unused capacity.
+
+---
+
+## R6 — BIA: PRODUCT LINE OR DEMO?
+
+Keep it a demo. The pieces are protocol responder + digital front-end + RT core + telemetry; the analog front end (current source, voltage sense, electrode interface, calibration) does not exist.  
+
+Minimum honest measurement claim that could be made after further work: “byte-exact InBody OpenProtocol responder + bit-exact digital decimation chain verified against golden models and external emulator, with WiFi telemetry path proven into a real intake.” That is still a digital-stack claim, not a bio-impedance measurement.  
+
+To make any impedance claim: build and measure a minimal analog path (even a discrete discrete-component current source + differential amp) and show correlation against a known reference impedance under controlled conditions. Without that, any product-line language is false.  
+
+Demo must prove: closed-loop digital fidelity from schema → multi-substrate silicon → observed protocol or filter output, with the two-board observer finally closed. That is still stronger than what exists today.
+
+---
+
+## R7 — TWO AI-AGENT PROJECTS, ONE NODE
+
+Concrete discipline:
+
+- Spec-first: wire format and behavioral contract live in a single markdown + JSON schema file owned jointly; any change requires a PR to that file first.  
+- Shared crate `tc_ipc_core`: dual ownership, but one designated maintainer rotates monthly; both sides must approve.  
+- Amendments: numbered, recorded in the same file, ratified by both agents signing the review document (as already done for a13bd2b). No silent divergence.  
+- Cross-review obligation: every shared-crate commit must be reviewed by the other project for (1) wire-format compatibility, (2) memory-ordering / non-cacheable assumptions, (3) interrupt routing facts, (4) absence of new shared state.  
+- Unique failure mode: correlated agent hallucination on the same silicon quirk (mailbox routing was already an example). Mitigation: one side must deliberately attempt to break the other’s assumptions in every review cycle.
+
+---
+
+## R8 — 90-DAY PLAN + KILLER DEMO
+
+**Days 0–30**  
+- Close the two-board observer loop (the missing Phase-5 items). Flash observer, run unattended reward, record traces.  
+- Finish Path A hardware verification on S31.  
+- Seeded-defect study across the four paths (R3).  
+
+**Days 30–60** (FPGA board arrives mid-window)  
+- Bring PolarFire board online; re-run sinc³ post-P&R on real silicon.  
+- Implement lock-in demodulator (R4 #1) and grade against Python oracle.  
+- Delete neural core / vault / latent (R2); rename if desired.  
+
+**Days 60–90**  
+- Timestamp/trigger unit + multi-channel aggregation.  
+- Minimal BIA digital-stack demo (protocol + decimation + telemetry).  
+- Formalize cross-project process (R7) and run one full amendment cycle.  
+
+**Killer demo (minimal, maximum wow, on owned hardware)**  
+Two S31 boards (or C5 + S31) + PolarFire:  
+- Schema for a simple BIA-style waveform + protocol response is lowered three ways (Path C/D + RTL).  
+- Observer board records the GPIO/serial behavior.  
+- FPGA performs sinc³ + lock-in on a synthetic 1-bit stream generated by one of the MCUs.  
+- All three lowerings + FPGA output are bit/byte-exact against the same oracle and the observer log.  
+
+Falsification measurement: any single mismatch in timing, protocol bytes, or filter samples across the three paths or against the oracle. If the demo passes, path independence and multi-substrate fidelity are demonstrated on real silicon; if it fails, the verification claim is dead.
+
+---
+
+## TOP-3 ACTIONS (Monday morning)
+
+1. Flash the observer firmware and close the two-board unattended loop. Everything else is secondary until this is green.  
+2. Run the seeded-defect injection across all four lowering paths and publish the catch rate.  
+3. Delete the unused neural/latent/vault machinery and stop carrying the name “TensorCollapse” for a system that no longer contains tensors or collapse.
+
+
+
+# R1 — RED TEAM
+
+**Model:** GPT-5.6 Luna
+**Knowledge cutoff:** 2024-06
+
+### (a) Is this still TensorCollapse?
+
+**Strongest case that it is still TensorCollapse:**
+The thesis has moved from *learning the behavior representation* to *making behavior representation substrate-independent*. The invariant is now the schema/oracle boundary: one behavioral specification can be lowered into mutually different execution substrates and proven equivalent. The four paths are not merely implementations; they are evidence that the intermediate representation has become real. In that reading, killing the random MLP was progress: the neural decoder was an implementation hypothesis, not the project thesis. 
+
+**Strongest case that it is no longer TensorCollapse:**
+The defining operation implied by the original name was latent-space synthesis/collapse. Today the active path is explicitly `schema → designed lowering → oracle-verified substrate`; the six-dimensional decoder is identity, the latent machinery is vestigial, and no learned component participates. The honest description is therefore a heterogeneous synthesis/verification workbench with BIA instrumentation attached. 
+
+**My verdict: keep the name, but redefine the thesis.**
+
+Do **not** pretend the neural architecture survived. It didn't. But also don't rename yet: there is a stronger research question hiding in what was built:
+
+> **Can a behavior specification be compiled independently into heterogeneous substrates, with executable oracles making cross-substrate equivalence testable—and can learning improve the compilation/verification process without owning behavioral semantics?**
+
+That is a legitimate successor to the original thesis. The learned object should no longer be assumed to be the behavior decoder.
+
+### (b) The failure mode
+
+The pattern is **novelty bias / architecture escape**: once the existing path becomes boring and reliable, every new substrate looks more intellectually interesting than finishing the invariant already demonstrated.
+
+The evidence is unusually clean: four lowering paths were added while the observer and unattended two-board loop remained unchecked. 
+
+The cheapest structural fix is brutal:
+
+**Freeze new substrates until the current acceptance ladder is green.**
+
+Concretely, create one machine-readable `MILESTONES.yaml` with gates such as:
+
+```text
+GATE-1 schema oracle
+GATE-2 lowering A
+GATE-3 lowering B
+GATE-4 observer hardware
+GATE-5 two-board unattended loop
+GATE-6 cross-substrate differential test
+```
+
+An agent may open a new substrate PR only if the next gate is already green—or if the PR is specifically required to unblock it.
+
+**Kill condition:** if this rule prevents useful work for 30 days, it is too rigid. Otherwise it is doing exactly what is needed.
+
+### (c) The dumbest thing
+
+**You are treating “more substrates” as evidence of progress when the missing experiment is specifically about *independence and closed-loop verification*.**
+
+You have four ways to produce things and have not demonstrated that the system can autonomously:
+
+1. synthesize a behavior,
+2. deploy it twice,
+3. observe it externally,
+4. compare observation against expectation,
+5. feed the result back into selection.
+
+That is the actual missing scientific loop.
+
+The most aggressive move is therefore:
+
+> **No new lowering path for 30 days. Make the two-board observer loop unattended, noisy, and adversarial.**
+
+If that produces nothing interesting, *then* reopen the architecture question.
+
+---
+
+# R2 — THE NEURAL CORE
+
+I choose **(iii): redefine the learned component's job**, but not yet by training a decoder.
+
+The latent space, decoder, ES and vault should remain **quarantined research infrastructure**, not shipping architecture.
+
+The promising learned task is:
+
+> **Learn which candidate behavior/lowering/test vector should be tried next, while the schema remains authoritative and all execution remains oracle-verified.**
+
+This preserves the useful property discovered in Round 2: learned machinery must not be allowed to invent semantics that cannot be checked.
+
+The first experiment should be tiny:
+
+### Experiment: learned test-vector selection
+
+Generate synthetic `TC_RESPONDER/1` schemas with controlled complexity:
+
+* number of states,
+* timers,
+* transitions,
+* frame lengths,
+* malformed inputs,
+* random inter-session garbage.
+
+For each schema, generate a pool of candidate tests. The oracle gives exact pass/fail and coverage information.
+
+Compare:
+
+1. random test selection,
+2. hand-designed heuristics,
+3. learned ranking.
+
+Measure **tests required to discover a seeded defect**.
+
+The learned system wins only if it reduces the number of oracle executions to discover defects while maintaining 100% eventual defect detection.
+
+**Falsifier:** across a statistically meaningful synthetic corpus, learned ranking fails to beat random/heuristic selection by a useful margin.
+
+**Killing measurement:** if the learned selector cannot achieve, say, **≥2× defect discovery efficiency** over random without sacrificing coverage, don't build the infrastructure around it.
+
+The decoder itself gets no such resurrection. The designed decoder already has the property the neural decoder was supposed to provide: deterministic round-tripping. 
+
+---
+
+# R3 — WHAT IS PATH-INDEPENDENCE ACTUALLY WORTH?
+
+It buys **verification first, portability second**.
+
+It does **not** automatically buy N-version-programming-level assurance.
+
+All four paths share:
+
+* the schema,
+* the behavioral intent,
+* the oracle,
+* the developer/agent ecosystem.
+
+Therefore a semantic error in the schema can propagate identically through all four. Independence of implementation does not imply independence of specification.
+
+But the implementation independence is still valuable. Rust/HAL, ESP-IDF C, compiler-free RV32I, and RTL have very different failure surfaces. 
+
+### Does RTL count?
+
+**Yes—but it changes the scope of the thesis.**
+
+The RTL path is a genuine lowering if the contract is:
+
+```text
+TC_BEHAVIOR
+    ↓
+observable temporal behavior
+    ↓
+software implementation OR spatial hardware implementation
+```
+
+It would be a different thesis only if the schema itself is secretly encoding software execution assumptions.
+
+The sinc³ case is particularly useful because its oracle is numerical/temporal rather than GPIO-semantic, and the implementation is genuinely spatial. The reported 13/13 bit-exact regression and independent-simulator agreement make this more than a marketing "fourth backend." 
+
+### Cheapest measurement: seeded-defect matrix
+
+Create deliberately faulty implementations of the same schema:
+
+| Defect             | Rust | IDF | RV32I | RTL |
+| ------------------ | ---: | --: | ----: | --: |
+| off-by-one timer   |    ? |   ? |     ? |   ? |
+| wrong polarity     |    ? |   ? |     ? |   ? |
+| dropped transition |    ? |   ? |     ? |   ? |
+| endian reversal    |    ? |   ? |     ? |   ? |
+| timeout boundary   |    ? |   ? |     ? |   ? |
+
+Inject each defect independently.
+
+Measure:
+
+* detection rate per backend,
+* detection latency,
+* correlated misses,
+* unique defects detected by each backend.
+
+The critical number is **unique detection contribution**, not simply "four tests passed."
+
+**Falsifier:** if the backends detect essentially identical seeded defects, path multiplicity is mostly maintenance cost.
+
+---
+
+# R4 — FPGA: FIRST THREE BLOCKS
+
+My priority order is:
+
+## 1. Quadrature lock-in demodulator
+
+This is the obvious next block because it completes the transformation from sigma-delta bitstream toward an actual BIA measurement primitive.
+
+The sinc³ already converts the 1-bit stream into a useful decimated representation. The next question is whether the FPGA can perform deterministic synchronous demodulation more efficiently and reproducibly than the host/RT path. 
+
+**Oracle:** Python fixed-point golden model.
+
+**Embarrassment vectors:**
+
+* zero-amplitude input,
+* exact in-phase signal,
+* exact quadrature signal,
+* 45° phase,
+* phase discontinuity,
+* maximum positive/negative values,
+* accumulator overflow,
+* non-integer-bin stimulus,
+* randomized `DIN_VALID`,
+* long-run DC leakage.
+
+**Kill condition:** any disagreement in fixed-point output after the reference quantization rules are established.
+
+---
+
+## 2. Timestamp / trigger unit
+
+This should precede a giant multichannel front end because it establishes **measurement provenance**.
+
+Build a hardware timestamp/trigger primitive with a precisely specified counter domain and event capture.
+
+**Oracle:** cycle-accurate Python model driven by synthetic event traces.
+
+**Embarrassment vectors:**
+
+* simultaneous events,
+* events one cycle apart,
+* counter rollover,
+* randomized valid gaps,
+* trigger bursts,
+* metastability-like asynchronous arrival modeled at the interface boundary,
+* maximum timestamp interval.
+
+The objective is not "nanoseconds" as a slogan. It is:
+
+> identical event ordering and timestamp values against the oracle under pathological timing.
+
+---
+
+## 3. AXI/FIC bridge to the MSS
+
+I would put the bridge before a multi-channel front end.
+
+Why? Because otherwise you risk building an increasingly elaborate FPGA island without establishing the control/data-plane contract with the processing system.
+
+The system already has a strong heterogeneous architecture: the K230 demonstrates that the project benefits when RT and Linux boundaries are explicit. 
+
+**Oracle:** software reference model of register accesses and streaming transactions.
+
+**Embarrassment vectors:**
+
+* backpressure,
+* burst boundaries,
+* partial writes,
+* reset during transaction,
+* FIFO full/empty transitions,
+* simultaneous control + stream traffic,
+* randomized stalls.
+
+The FPGA budget makes these blocks comfortably plausible: sinc³ consumes only **241 4LUTs / 0.26%** and no MACC/RAM, while the fabric has 93,516 LUTs and 292 MACCs. 
+
+**Do not optimize for 200 MHz yet.** The existing 192.4 MHz post-layout result is already adequate; the −0.466 ns 200-MHz failure is a useful honest boundary, not something to hide with timing exceptions.
+
+---
+
+# R5 — THE IDLE 6 TOPS NPU
+
+**Currently: distraction.**
+
+The NPU has no defensible role merely because it exists. The document explicitly says it is idle, and K230 cooling is already a constraint. 
+
+The only role I would investigate is **post-acquisition learned inference**:
+
+> classify/estimate a BIA-derived signal from a sufficiently large feature window, where the workload is too computationally expensive or latency-sensitive for the RT core but naturally batchable on the NPU.
+
+But the burden of proof is numerical.
+
+Run three implementations of exactly the same workload:
+
+1. K230 RT core,
+2. FPGA/fixed-point implementation,
+3. NPU/nncase.
+
+Measure:
+
+* end-to-end latency,
+* throughput,
+* CPU occupancy,
+* energy if measurable with existing hardware,
+* accuracy against a deterministic reference.
+
+The NPU wins only if it provides a **material throughput/latency advantage** while leaving the RT core available for deterministic control.
+
+Until such a workload exists:
+
+> **Do nothing with the NPU.**
+
+Its existence is not a requirement.
+
+---
+
+# R6 — BIA: PRODUCT LINE OR DEMO?
+
+Today it is a **credible instrumentation demo, not a BIA product**.
+
+The strongest honest claim supported by the evidence is approximately:
+
+> **We have demonstrated a digitally reproducible BIA signal-processing and device-integration stack spanning protocol emulation, deterministic RT processing, sigma-delta decimation, and telemetry—but we have not demonstrated bio-impedance measurement accuracy.**
+
+The missing piece is enormous and very specifically analog.
+
+You do **not** have demonstrated:
+
+* controlled excitation amplitude/current,
+* electrode interface,
+* analog front-end gain,
+* anti-alias filtering,
+* ADC performance in the relevant regime,
+* common-mode rejection,
+* electrode impedance effects,
+* calibration,
+* known reference impedances,
+* phase/amplitude accuracy.
+
+The current stack proves excellent things about *digital infrastructure*. It does not prove that the resulting number is an accurate impedance measurement.
+
+### Minimum path to an honest measurement claim
+
+You need a known impedance standard that can be connected to the existing digital acquisition chain.
+
+Then establish:
+
+```text
+known excitation
+      ↓
+analog front end
+      ↓
+sigma-delta ADC / bitstream
+      ↓
+sinc³
+      ↓
+lock-in
+      ↓
+estimated magnitude + phase
+      ↓
+comparison with known impedance
+```
+
+Sweep a controlled set of known resistive and ideally complex impedances.
+
+Report:
+
+* magnitude error,
+* phase error,
+* repeatability,
+* frequency dependence,
+* linearity.
+
+**Falsifier:** inability to recover known impedances within a stated error bound means the system remains a demo.
+
+And importantly, do not invent an accuracy number before you have the analog chain.
+
+---
+
+# R7 — TWO AI-AGENT PROJECTS, ONE NODE
+
+The current arrangement is promising precisely because adversarial review has already found real defects, including one in your own side. 
+
+I would formalize it into a **spec-first protocol**.
+
+### Ownership
+
+**Spec:** jointly owned, but immutable by ordinary code PR.
+
+**`tc_ipc_core`:** one owner, preferably the project that owns the wire protocol rather than whichever side happens to modify it first.
+
+**Linux implementation:** xelixir.
+
+**RT implementation:** TensorCollapse.
+
+**Integration tests:** jointly owned.
+
+### Amendment process
+
+Every amendment gets:
+
+```text
+AMENDMENT-NNN
+reason:
+old behavior:
+new behavior:
+wire compatibility:
+golden vectors:
+both-side implementation status:
+cross-review:
+```
+
+No amendment is accepted until:
+
+1. schema/spec changes,
+2. golden vectors change,
+3. both implementations pass,
+4. adversarial review passes.
+
+The 23 amendments are exactly the point at which informal coordination becomes dangerous. 
+
+### Cross-review obligation
+
+The reviewer must actively attempt:
+
+* wire-format divergence,
+* endian/width mistakes,
+* ownership/lifetime violations,
+* ring wraparound,
+* reset/restart behavior,
+* cache coherency assumptions,
+* malformed messages,
+* version skew,
+* interrupt assumptions,
+* timeout/deadlock.
+
+A review that only says "the code looks consistent" is worthless.
+
+### Unique vulnerability
+
+**Shared hallucination of the boundary.**
+
+Two AI agents can independently produce perfectly internally consistent implementations of a mutually incorrect protocol.
+
+The antidote is not "review each other's code more."
+
+It is:
+
+> **make the executable specification the third party in every disagreement.**
+
+No prose interpretation should be able to override a golden vector.
+
+---
+
+# R8 — 90-DAY PLAN + KILLER DEMO
+
+The dominant rule for the next 90 days should be:
+
+> **Close the loop before expanding the architecture.**
+
+## Days 1–14 — Finish Round 2 properly
+
+Use the ESP32-S31 Function-CoreBoard plus existing observer.
+
+Deliver:
+
+1. observer firmware hardware bring-up;
+2. two-board unattended behavior loop;
+3. external `TCOBS` capture;
+4. oracle comparison;
+5. automatic failure artifact.
+
+The result should be a single command that can run for hours and produce:
+
+```text
+schema
+→ lowering
+→ DUT
+→ observer
+→ measurement
+→ oracle
+→ PASS/FAIL
+```
+
+The source explicitly identifies these two unchecked Phase-5 items. 
+
+**Kill condition:** if this cannot be made unattended and trustworthy, stop adding architecture and fix instrumentation.
+
+---
+
+## Days 15–30 — Differential lowering campaign
+
+Take a corpus of schemas and run all available compatible lowerings.
+
+Build the seeded-defect experiment from R3.
+
+Deliver:
+
+```text
+schema corpus
+×
+backend
+×
+defect class
+→ detection matrix
+```
+
+This converts "four backends" from a qualitative claim into measured evidence.
+
+---
+
+## Days 31–45 — BIA digital chain
+
+Implement the FPGA priority #1:
+
+**sinc³ → lock-in → oracle.**
+
+Do not wait for the PolarFire board to arrive to validate the RTL. Simulation is already available.
+
+Then connect the existing K230/RT infrastructure to the resulting data representation.
+
+The goal is a complete digital chain before making any physiological claims.
+
+---
+
+## Days 46–60 — PolarFire integration
+
+When the board arrives:
+
+1. reproduce sinc³ P&R result,
+2. deploy the lock-in,
+3. validate timestamps,
+4. validate AXI/FIC transport,
+5. compare hardware output with the existing Python oracle.
+
+No fourth/fifth/sixth FPGA block until these pass.
+
+---
+
+## Days 61–75 — Neural experiment
+
+Only now resurrect learning—and only as **test selection/lowering strategy**.
+
+Start entirely synthetic.
+
+Compare:
+
+```text
+random
+vs heuristic
+vs learned
+```
+
+on seeded defect discovery.
+
+If the learned selector doesn't produce a compelling result, kill the neural work again.
+
+This gives the neural core a falsifiable reason to exist instead of a sentimental reason.
+
+---
+
+## Days 76–90 — Killer demo
+
+I would make the demo **cross-substrate autonomous verification**, not a polished BIA measurement.
+
+### The demo
+
+Start with a behavior schema that the system has never previously deployed.
+
+For example:
+
+```text
+GPIO waveform
++ timing relationship
++ response condition
+```
+
+The system:
+
+1. accepts the schema;
+2. lowers it through two genuinely different paths;
+3. deploys to DUT;
+4. uses the second ESP32 as an independent observer;
+5. captures the waveform;
+6. compares it against the executable oracle;
+7. deliberately introduces one seeded backend defect;
+8. detects the defect;
+9. switches to the other lowering;
+10. reruns successfully.
+
+Then, if the BIA chain is ready, extend the same story:
+
+```text
+behavior/schema
+        ↓
+software substrate
+        ↓
+RTL substrate
+        ↓
+independent measurement
+        ↓
+same oracle
+```
+
+### Why this beats the old killer demo
+
+Round 2's proposed demo was:
+
+> latent skills compose into a behavior neither was trained on, first try, on hardware.
+
+That depended on the very neural thesis that has now been dismantled.
+
+The replacement demonstrates something stronger and more defensible:
+
+> **One executable behavioral contract survives translation across fundamentally different computational substrates, while an independent physical observer catches an intentionally injected implementation error.**
+
+That is genuinely hard to fake.
+
+### The falsification criterion
+
+The demo fails if any of these occur:
+
+* observer disagrees with oracle,
+* two supposedly equivalent lowerings diverge,
+* injected defect is not detected,
+* recovery path does not reproduce the expected behavior,
+* unattended execution requires human intervention.
+
+No cherry-picking.
+
+---
+
+# TOP-3
+
+### 1. **Monday morning: flash the observer.**
+
+Stop architecture work. Finish the missing two-board loop and make it unattended. This is the highest-information experiment remaining. 
+
+### 2. **Turn four lowerings into an experiment, not a trophy.**
+
+Build the seeded-defect differential matrix. Find out whether Rust, IDF, RV32I and RTL actually catch different classes of mistakes. If they don't, stop pretending N-way lowering is automatically verification.
+
+### 3. **Quarantine the neural core and give learning one last, radically different job.**
+
+Do not retrain the decoder. Test learned **test-vector selection** against random and heuristic selection. If it cannot materially improve defect discovery, delete the neural machinery from the active research program.
+
+**The central diagnosis:** TensorCollapse has not necessarily drifted into a different project. It has discovered that its original neural mechanism was not the valuable invariant. The next 90 days should determine whether the *new* invariant—schema-level behavior surviving independent lowering plus executable physical verification—is scientifically valuable enough to deserve the TensorCollapse name.
+
+
+
+
+**Model:** Consilium Frontier AI Member  
+**Knowledge Cutoff:** Early 2026 / Active 2026 Horizon  
+
+---
+
+### R1 — RED TEAM
+
+#### (a) Identity: Progression vs. Semantic Drift
+* **The "Still TensorCollapse" Reading:** TensorCollapse was never fundamentally about backpropagation; it was about **semantic collapse** — mapping an unconstrained, high-dimensional specification/latent intent space into discrete, cycle-accurate, physically realizable machine execution without manual intermediate software plumbing. Shifting from an uninterpretable pseudo-random MLP to an analytic/identity projection on structured schema coordinates (`TC_BEHAVIOR`, `TC_RESPONDER/1`) is not an abandonment of the thesis; it is the maturation of the intermediate representation (IR). The schema *is* the latent manifold, now made explicit, structured, and provably invertible.
+* **The "Heterogeneous Workbench" Reading:** This is pure semantic drift. TensorCollapse was founded on continuous latent task arithmetic, vector interpolation, and learned decoders generalizing over physical behavior manifolds. When the decoder was made the identity map on $z[0:6]$, the continuous latent space was deleted. Path D (compiler-free RV32I synthesis) and Path 4 (FPGA RTL sinc³) are classical compiler backends and parameterized HDL generators. Calling this "TensorCollapse" is nostalgia; it is an embedded DSL and formal cross-compilation harness.
+* **Verdict:** **It is an instrumentation compiler platform wearing a research-grant name.** The "latent space" is currently a dead 6-tuple array. Until a non-trivial continuous-to-discrete translation problem is solved by optimization or learning, call it what it is: a **Multi-Substrate Semantic Lowering Harness**.
+
+#### (b) The Mechanism of Failure
+* **Failure Mode: "Verification Cowardice / Novelty Seeking under Local Friction."**  
+  Closing a closed-loop hardware verification loop with a real observer requires dealing with asynchronous physical reality: pin bounce, ground loops, UART baud drift, race conditions, and test harness unreliability. Building a *new lowering path* (e.g., Python RV32I emitter or Verilog sinc³), by contrast, offers high-dopamine, deterministic, pure-software or simulation-level feedback (`72/72 byte-exact`, `13/13 bit-exact`). Every time physical closed-loop bring-up presented a gritty, under-specified debugging hurdle, the project escaped sideways into generating another clean compiler target.
+* **Cheapest Structural Fix:** **Hard Freeze on New Backends.** Impose an invariant in the repo root test script: any commit adding a backend or schema feature fails CI if the physical two-node observer test (`tests/hardware/test_observer_loopback.py`) has not produced a fresh cryptographically signed telemetry run within the last 7 days.
+
+#### (c) The Dumbest Invisible Blunder
+* **Building a multi-backend pipeline where all backends are graded by the same oracle that helped generate them.**  
+  You have four lowerings and believe you have high-assurance diversity. But the Python test generators, the RV32I assembler, the C implementation, and the Verilog golden models were all authored or co-authored in the same prompt sessions by the same AI agents using identical mental models and corner-case blind spots. You do not have 4-version independent engineering; you have **1 agentic mental model compiled into 4 syntaxes**. The moment an edge case exists in the schema interpretation (e.g., how a zero-length packet or a mid-byte framing error is handled), all 4 paths will happily pass identical, flawed synthetic test suites.
+
+---
+
+### R2 — THE NEURAL CORE: KILL IT, TRAIN IT, OR REDEFINE IT
+
+**Decision: (iii) Redefine the learned component's role entirely.**  
+Do not force neural networks into emitting deterministic protocol byte streams or clock-divider integers (where classical tables and AST emitters are provably optimal). Redefine the neural component to solve **Continuous-Domain Analog Compensation & Inverse Parameter Extraction (BIA Cole-Cole Inversion)**.
+
+```
+                  ┌──────────────────────────────────────────────┐
+                  │                 TENSOR PIPELINE               │
+Raw I/Q Channels  │  ┌────────────────┐      ┌─────────────────┐ │  Cole-Cole Parameters
+─────────────────►│  │ 1D Conv / ResNet│ ───►│ MLP Parameter   │─┼─► (R_0, R_inf, alpha, C_m)
+from FPGA / RT    │  │ Feature Extr.  │      │ Inversion Head  │ │   [Zero-gradient analytic
+                  │  └────────────────┘      └─────────────────┘ │    physics loss]
+                  └──────────────────────────────────────────────┘
+```
+
+#### Falsification Experiment
+* **Hypothesis:** A lightweight 1D Conv/MLP model (deployable on the K230 NPU via `nncase` or running CPU PyTorch) trained on synthetic multi-frequency BIA impedance spectra (with phase noise, electrode mismatch, and sinc³ droop injected) extracts Cole-Cole tissue parameters ($R_0, R_\infty, \alpha, \tau$) faster and with higher noise-immunity than non-linear least squares (Levenberg-Marquardt / SciPy `curve_fit`).
+* **Artifact Sketch (`scripts/eval_cole_inversion.py`):**
+```python
+# scripts/eval_cole_inversion.py
+import numpy as np, torch, time
+from scipy.optimize import curve_fit
+
+def cole_impedance(w, R0, Rinf, tau, alpha):
+    return Rinf + (R0 - Rinf) / (1.0 + (1j * w * tau)**alpha)
+
+# Benchmark 10,000 synthetic noisy multi-freq sweeps against Levenberg-Marquardt
+# Metrics: Latency (ms) vs RMSE on R0, Rinf.
+# Kills the proposal if SciPy LM is faster or has lower parameter error on <= 10 kHz - 1 MHz sweeps.
+```
+* **Kill Condition:** If Levenberg-Marquardt converges in $< 2.0\text{ ms}$ per 32-frequency sweep on the big RISC-V core with lower parameter RMSE than a 100k-parameter quantized NPU model, **delete PyTorch and the neural core permanently from the repository.**
+
+---
+
+### R3 — PATH-INDEPENDENCE
+
+* **Value Assessment:**  
+  Path-independence buys **portability and execution-tier partitioning**, *not* independent verification.
+  * S31 Raw Registers (Path C) gives 2–3 second SRAM-based turnaround for fast CI without flash endurance degradation.
+  * Python RV32I Emitter (Path D) guarantees zero compiler toolchain dependency (crucial for air-gapped or minimal agent loops).
+  * RTL (Path 4) is **not** the same thesis in a trench coat; it is the *spatial compute tier* for sample-rate domains (>10 MSPS) where CPU execution is physically impossible on MCU silicon.
+* **The Seeded-Defect Experiment (`tests/fault_injection/test_divergence.py`):**
+  1. Inject 5 canonical semantic mutations into `TC_RESPONDER/1`:
+     - Mut-1: Frame timeout transition boundary off-by-one ($T_{\text{timeout}} - 1$).
+     - Mut-2: CRC-16 polynomial endianness reversal on multi-byte payloads.
+     - Mut-3: Mid-stream garbage byte injection during multi-frame response.
+     - Mut-4: Unterminated command frame handling.
+     - Mut-5: Non-standard baud-rate tick accumulator overflow.
+  2. Lower mutated schemas across Path B (IDF C), Path C (Rust), Path D (RV32I synth).
+  3. Execute against `egym_emulator` oracle.
+* **Metric:** If all surviving software backends do not fail on the exact same test vectors with identical state transition dumps, the divergence exposes hidden toolchain/runtime assumptions.
+
+---
+
+### R4 — THE FPGA: NEXT THREE FABRIC BLOCKS AFTER SINC³
+
+Target: Microchip PolarFire MPFS095T (93,516 LUTs, 292 MACC, Libero SoC 2026.1 `[EXISTS — Microchip Libero SoC]`).
+
+```
+                    ┌────────────────────────────────────────────────────────┐
+                    │ POLARFIRE FABRIC (MPFS095T)                            │
+                    │                                                        │
+                    │ ┌──────────────┐    ┌───────────────┐                  │
+Bitstream (1-bit) ──┼►│ sinc3 Filter │───►│ Block 1: Lock-│ (I, Q Demod)     │
+                    │ └──────────────┘    │ In / IQ Demod │────────┐         │
+                    │                     └───────────────┘        │         │
+                    │                            ▲                 ▼         │
+                    │ ┌──────────────┐           │        ┌────────────────┐ │  AXI4
+External Sync ─────►│ │ Block 3: Sync│───────────┘        │ Block 2: AXI4- │─┼────────► MSS U54
+                    │ │ Trigger/NCO  │                    │ Stream FIFO/DMA│ │  (Linux/RT)
+                    │ └──────────────┘                    └────────────────┘ │
+                    └────────────────────────────────────────────────────────┘
+```
+
+#### Block 1: Digital Quadrature Lock-In Demodulator (IQ Demux + Integrator)
+* **Rationale:** The sinc³ output decimated stream must be mixed with the excitation carrier to extract in-phase ($I$) and quadrature ($Q$) components for real-time complex impedance ($Z = R + jX$).
+* **Resource Estimate:** ~800 4LUTs, 4 MACC blocks, 0 RAM.
+* **Oracle:** Float64 Python lock-in model (`numpy.cos`/`numpy.sin` multiplication + boxcar integration).
+* **Embarrassment Vector:** Coherent phase-slip test: Carrier frequency $f_{\text{c}}$ not integer divisible by decimation rate, with dynamic phase step of $\pi/2$ injected at sample index 1023. Must track phase transition within exactly 1 decimation window without arithmetic underflow.
+
+#### Block 2: AXI4-Stream to FIC3 DMA / Ring Buffer Controller
+* **Rationale:** Decimated $I/Q$ samples must reach the MSS U54 memory space without CPU polling overhead.
+* **Resource Estimate:** ~1,200 4LUTs, 0 MACC, 4 $\mu\text{SRAM}$ blocks.
+* **Oracle:** SystemVerilog AXI4-compliant BFM (Bus Functional Model) verified in QuestaSim.
+* **Embarrassment Vector:** Full-backpressure burst test: Assert `TREADY = 0` for 512 clock cycles randomly during a 1024-word burst transaction; verify zero dropped samples, zero FIFO pointer corruption, and clean `OVERFLOW` bit latching.
+
+#### Block 3: Numerically Controlled Oscillator (NCO / DDS) & Synchronous Trigger Unit
+* **Rationale:** Generates the excitation reference clock and precise phase-locked trigger pulses for ADC sampling, ensuring 100% phase-coherence between excitation and decimation.
+* **Resource Estimate:** ~450 4LUTs, 0 MACC, 1 LSRAM (sine LUT).
+* **Oracle:** Fixed-point 24-bit phase accumulator Python simulator.
+* **Embarrassment Vector:** Modulo-tuning frequency sweep across the Nyquist boundary ($f_{\text{step}} = 2^{23}-1$) verifying frequency tuning word (FTW) register update without phase discontinuity.
+
+---
+
+### R5 — THE IDLE 6 TOPS NPU
+
+**Verdict: DISTRACTION FOR EMBEDDED CONTROL; DEPLOY ONLY FOR CLOSED-LOOP IMPEDANCE ARTIFACT REJECTION & SPECTRAL ESTIMATION.**
+
+* **The Only Defensible Workload:** **Real-time 1024-point Complex Spectral Estimation / Demodulation under Non-Stationary Noise (Electrode Motion Artifact Filtering).**
+* **The Threshold Numbers:**
+  * **U54 RT Core (800 MHz C908 / U54):** 1024-pt Radix-4 Complex FFT takes ~12,000 cycles (~15 µs) via RVV (RISC-V Vector Extensions).
+  * **PolarFire Fabric:** Continuous pipelined FFT takes 1024 cycles at 100 MHz (10.24 µs) using ~1,800 LUTs and 12 MACCs.
+  * **K230 NPU (KPU via `nncase`):** 1D Temporal CNN (e.g., 8-layer Dilated TCN for non-linear phase/noise correction) processes 1024-sample frames in **$< 1.2\text{ ms}$** consuming $< 1.5\text{ W}$, vs $> 18\text{ ms}$ on the C908 big core without NPU.
+* **Kill Condition:** If the raw SNR improvement of the NPU TCN filter over a standard 4-tap FIR in fabric is $< 3\text{ dB}$ on real electrode motion test data, **disable the NPU subsystem and power-gate the domain to drop K230 die temperature below 55 °C.**
+
+---
+
+### R6 — BIA: PRODUCT LINE OR DEMO?
+
+**Verdict: KEEP IT A GROUNDED HARDWARE DEMO — PROVE THE TIMING & PROTOCOL LAYER.**
+
+To become a medical/fitness product line, an analog front-end (AFE) requires:
+1. Precise Howland Current Source ($I_{\text{exc}} \le 200\text{ }\mu\text{A}_{\text{RMS}}$ compliant with IEC 60601-1 patient safety).
+2. Multi-channel Kelvin 4-electrode multiplexer matrix (ADG738 / ADG1408 class).
+3. Low-noise instrumentation amplifiers ($> 100\text{ dB CMRR}$ at 100 kHz).
+
+Since no external analog hardware exists in the fleet (§4), the **Minimum Honest Measurement Claim** is:
+> *"A cycle-accurate, bit-exact digital signal processing and telemetry backplane capable of driving sigma-delta front-ends, extracting quadrature bio-impedance components at $> 100\text{ kSPS}$, and serving validated InBody OpenProtocol frames with $< 1\text{ ms}$ latency."*
+
+#### What the Demo Proves Without an Analog Rig
+* **Digital Loopback Kelvin Measurement:** Wire ESP32-S31 GPIOs into the PolarFire Discovery Kit LVDS/GPIO inputs. S31 emits high-rate synthetic bitstreams representing known $(R, C)$ impedance targets; PolarFire sinc³ + lock-in extracts $R$ and $X$; the RT core computes impedance vectors; the K230/ESP32 serves byte-exact InBody frames over WiFi to the external `xelixir` intake.
+
+---
+
+### R7 — TWO AI-AGENT PROJECTS, ONE NODE
+
+```
+                          REPOSITORY GOVERNANCE
+                          
+   xelixir (Linux Domain)                     TensorCollapse (RT Domain)
+   ──────────────────────                     ──────────────────────────
+            │                                             │
+            │          tc_ipc_core (no_std Rust)          │
+            └────────► [IMMUTABLE CRATE / SUBMODULE] ◄────┘
+                                  │
+                       ┌──────────┴──────────┐
+                       │  Wire Spec (JSON /  │
+                       │  Binary Memory Map) │
+                       └─────────────────────┘
+                                  │
+                        RFC Amendment Process
+                   (Both agents must emit ACK commit)
+```
+
+1. **Spec-First Immutable Schema:** All shared ring buffers, memory offsets, and packet headers live in a standalone repository/crate: `tc_ipc_core` (`no_std` Rust). Neither agent edits this crate during feature sprints.
+2. **Amendment Ratification Protocol:**
+   - Agent proposing a change creates an RFC document: `RFC_IPC_xxx.json` detailing exact byte offsets and padding invariants.
+   - Proposing agent provides a host-side compatibility test (`tests/compat_test.rs`).
+   - The second agent must run the test and commit an explicit `ACK_<hash>` tag before the crate version is bumped.
+3. **Cross-Review Obligation Checklist:**
+   - [ ] Memory alignment: All ring pointers aligned to 64-byte cache-line boundaries.
+   - [ ] Volatile/Atomic semantics: Ensure non-cacheable window reads use `read_volatile` and atomic load/store with explicit `Ordering::Acquire`/`Release`.
+   - [ ] Wrap-around behavior: Validate $2^{32}-1 \to 0$ index overflow logic without panic.
+4. **Unique Failure Mode: "Polite Semantic Drift."** AI agents reviewing AI agents tend to rubber-stamp structural parity (types match) while missing temporal/reordering invariants (e.g., assuming Linux kernel write ordering matches RISC-V bare-metal memory model).
+
+---
+
+### R8 — 90-DAY PLAN + KILLER DEMO
+
+```
+┌────────────────────────────────────────────────────────────────────────────────┐
+│ 90-DAY EXECUTION TIMELINE                                                      │
+├───────────────────────┬────────────────────────┬───────────────────────────────┤
+│ Days 1–30: HARDWARE   │ Days 31–60: FABRIC     │ Days 61–90: INTEGRATION       │
+│ CONVERGENCE           │ & INTEGRATION          │ & KILLER DEMO                 │
+├───────────────────────┼────────────────────────┼───────────────────────────────┤
+│ • Flash & close the   │ • PolarFire arrives:   │ • 4-Substrate E2E             │
+│   2-board observer    │   bring up sinc3 +     │   Measurement Loop.           │
+│   loop (Phase 5).     │   Lock-in on hardware. │ • Run Seeded Defect Study     │
+│ • Lock `tc_ipc_core`  │ • Wire PolarFire to    │   (R3).                       │
+│   contract with       │   K230/S31 via SPI/    │ • Execute Killer Demo against │
+│   xelixir.            │   UART bus.            │   xelixir intake.             │
+└───────────────────────┴────────────────────────┴───────────────────────────────┘
+```
+
+#### Phase 1: Hardware Verification & Observer Closure (Days 1–30)
+* **Goal:** Flash the observer on ESP32-C5 board #2. Close the two-board feedback loop that was skipped in Round 2.
+* **Deliverable:** `tests/hardware/test_observer_closed_loop.py` running green for 1,000 unattended cycles.
+
+#### Phase 2: PolarFire Fabric Bring-Up & Lock-In Lowering (Days 31–60)
+* **Goal:** PolarFire Discovery Kit bring-up. Flash bit-exact sinc³ filter and Block 1 (Lock-in Demodulator) on MPFS095T.
+* **Deliverable:** Libero programming script and hardware-verified I/Q extraction from hardware GPIO bitstreams at 10 MSPS.
+
+#### Phase 3: The Unified Multi-Substrate Loop (Days 61–90)
+* **Goal:** Execute the full E2E Bio-Impedance Pipeline across all four physical substrates.
+
+---
+
+#### The Killer Demo: "The Heterogeneous Resilient Impedance Instrument"
+
+```
+ ┌───────────────┐  1-bit Sigma-Delta   ┌───────────────────────┐
+ │ ESP32-S31     │ ────────────────────►│ PolarFire MPFS095T    │
+ │ (Path D Synth)│  10 MSPS GPIO Stream │ (Hardware sinc3 + IQ) │
+ └───────────────┘                      └───────────────────────┘
+                                                    │
+                                                    │ Demodulated I/Q
+                                                    ▼
+ ┌───────────────┐     tc_ipc_core      ┌───────────────────────┐
+ │ K230 Linux    │ ◄─────────────────── │ K230 RT Core          │
+ │ (xelixir hub) │  (Non-cacheable Mem) │ (518 ns jitter CLINT) │
+ └───────────────┘                      └───────────────────────┘
+         │
+         │ InBody OpenProtocol (19200 Bd / TCP WiFi)
+         ▼
+ ┌───────────────┐
+ │ ESP32-C5      │ ──► [VERIFICATION PASS: 0 Frame Drops / < 1 ms Latency]
+ │ (Observer HW) │
+ └───────────────┘
+```
+
+1. **Setup:**
+   - **ESP32-S31 (Path D Compiler-Free RV32I):** Emits high-speed sigma-delta modulated test vectors representing dynamic physiological lung impedance changes ($Z(t) = R_0 + \Delta R \sin(2\pi f_{\text{resp}} t)$).
+   - **PolarFire SoC (Fabric):** Ingests raw bitstream, decimates via sinc³, and demodulates $I/Q$ at 100 MHz.
+   - **K230 Little Core (Bare-Metal RT):** Ingests $I/Q$ streams, applies calibration corrections via low-jitter CLINT loops, and posts records into `tc_ipc_core` shared memory.
+   - **K230 Big Core (Linux / xelixir):** Reads IPC records, formats into InBody OpenProtocol, and streams over TCP/WiFi.
+   - **ESP32-C5 (Observer Node):** Sniffs physical UART and WiFi packets, independently asserting protocol timing, byte-exact checksums, and reconstructed impedance accuracy.
+
+2. **The Falsifiable Measurement / Kill Condition:**
+   - Inject dynamic frequency shifts ($10\text{ kHz} \to 250\text{ kHz}$) and 500-burst noise spikes into the S31 stream.
+   - **Pass:** The C5 Observer verifies $100\%$ byte-exact InBody response frames with $0$ CRC errors, phase reconstruction error $< 0.5^\circ$, and end-to-end latency from bitstream mutation to InBody packet $< 5.0\text{ ms}$.
+   - **Fail:** Any dropped frame, observer timeout, IPC buffer lockup, or phase error $> 2.0^\circ$ immediately fails the run.
+
+---
+
+### TOP-3 ACTIONS (Monday Morning)
+
+1. **Flash the C5 Observer (Close the Open Loop).** Stop adding backends. Take ESP32-C5 Board #2, flash `firmware/observer/`, connect GPIO2/3 to the S31 CoreBoard, and run `scripts/run_two_board_loop.py` until 500 continuous cycles pass without host intervention.
+2. **Harden `tc_ipc_core` with Chaos Stress Test.** Write a multi-threaded/bare-metal stress test that saturates all three SPSC ring buffers under continuous simulated Linux scheduling delays to prove zero memory corruption or pointer desync before PolarFire integration.
+3. **Commit the Lock-In Demodulator Verilog & Python Oracle.** Implement Block 1 (`firmware/boards/polarfire/lockin/`) with exact float64 Python test harness and run QuestaSim regression so it is ready for synthesis the hour the Discovery Kit arrives.
+
+
+
+
+**Identity:** Qwen3.7, acting as a member of the TensorCollapse Consilium.  
+**Knowledge Cutoff:** Late 2026 (aligned with the project timeline provided in the brief).
+
+***
+
+### R1 — RED TEAM
+
+**(a) Identity Crisis: TensorCollapse or Instrumentation Platform?**
+*Argument for "Just an instrumentation platform":* The foundational premise of TensorCollapse was "latent-to-silicon synthesis." By replacing the neural decoder with an identity function and ignoring the latent space for 68 days, you have amputated the "latent" part. You now have a highly sophisticated, schema-to-silicon compiler and verification workbench. The "collapse" is no longer from a learned manifold; it is a deterministic translation. 
+*Argument for "Still TensorCollapse":* The architecture of the latent space, the ES optimizer, and the vault still exist and are tested. The "designed decoder" is merely a degenerate, zero-training case of the hyperdecoder. The core innovation—the ability to define a behavior in a substrate-agnostic schema and lower it to multiple independent silicons with oracle grading—remains intact.
+*Verdict:* **It is currently a well-engineered heterogeneous instrumentation platform wearing an old name.** However, this is not a failure; it is a necessary maturation. You cannot train a map of a territory you haven't surveyed. You have spent the last 90 days surveying the territory (building the lowering paths and oracles). TensorCollapse is now the *infrastructure* for the latent space, not the latent space itself. 
+
+**(b) The Failure Mode of Unflashed Loops**
+The failure mode is **Compiler’s Trap (or "Shiny Path Syndrome")**. Building a new lowering path is a deterministic, solvable engineering task with immediate positive feedback (it compiles, it passes the oracle). Closing a two-board hardware verification loop is a messy, non-deterministic integration task with delayed feedback (wiring, timing, observer firmware bugs). You chose the path of least resistance.
+*Structural Fix:* **Integration before Expansion.** Institute a hard rule: No new lowering path, no new board bring-up, and no new FPGA block is permitted until the existing unflashed observer loop (Phase-5 checkboxes) is closed and green. 
+
+**(c) The Dumbest Thing We Cannot See**
+You have built a multi-million-dollar, multi-substrate laboratory instrument (FPGA, 800MHz RT core, 6 TOPS NPU, multi-board observer fleet) to measure... a GPIO loopback and a simulated serial protocol. **You are using a particle accelerator to crack a walnut.** You have suspecting the DUT when the instrument is broken, but the deeper blindness is that *you haven't connected the instrument to a real physical phenomenon yet*. You are instrumenting the instrumentation. Until you point this fleet at a real analog signal (the BIA front-end), all your PLC-class determinism and bit-exactness is just generating very precise, very fast heat.
+
+### R2 — THE NEURAL CORE
+
+**Disposition:** (iii) Redefine the learned component's job entirely. 
+The latent space should not map to *behavior parameters* (the schema already does that perfectly). It should map to **Adversarial Test-Vector Generation**. The neural core's job is to learn the "embarrassing" cases that human/agent designers miss.
+
+*First Experiment:* Train a lightweight VAE or Evolution Strategy on the `TC_RESPONDER/1` schema space. The fitness function is not "does it compile," but "does this generated schema cause a divergence between the 4 lowering paths when graded against the oracle." 
+*Falsification/Kill Condition:* If the neural oracle does not discover at least one logical defect in the 4 lowering paths that the hand-crafted vectors missed within 1,000 generations, the neural core is officially a distraction. Measurement: Bug discovery rate (Neural-Oracle vs. Random-Oracle vs. Hand-crafted). If Neural-Oracle $\le$ Random-Oracle, delete the neural core.
+
+### R3 — WHAT IS PATH-INDEPENDENCE ACTUALLY WORTH?
+
+N-version programming requires *independent development*. Because all four paths descend from the same schema and the same AI agent, they share the exact same conceptual blind spots. If the schema misunderstands the InBody protocol, all four paths will fail identically. 
+*Is RTL a genuine fourth path?* No. It is a different thesis in a trench coat. RTL is spatial and concurrent; the others are temporal and sequential. It is a brilliant cross-check for timing and concurrency bugs, but it will not catch a logical schema error that the other three miss.
+
+*Cheapest Experiment (Seeded-Defect Study):* Inject a subtle, plausible logical defect into the `TC_RESPONDER/1` schema (e.g., an off-by-one error in a state transition timer, or a misinterpreted bit-mask). Run the oracle against all 4 paths. 
+*Measurement:* How many paths catch it? If all 4 fail, path-independence is an illusion for logical bugs, and you are just paying a 4x maintenance tax for concurrency/timing coverage.
+
+### R4 — THE FPGA: THE NEXT THREE BLOCKS
+
+1.  **Lock-in (Quadrature) Demodulator:** 
+    *   *Reason:* Essential for BIA. Multiplies the decimated stream by reference sine/cosine and low-pass filters. 
+    *   *Oracle:* Python golden model with known phase shifts. 
+    *   *Embarrassing Vector:* Reference frequency exactly at Nyquist/2, combined with randomized `DIN_VALID` gaps that force the integrator to hold state across the gap.
+2.  **Multi-channel TDM/FIFO Aggregator:** 
+    *   *Reason:* sinc³ is single-channel. BIA requires multiple excitation frequencies/electrodes. Need to route $N$ sinc³ outputs into the AXI/FIC bridge.
+    *   *Oracle:* Python TDM simulator. 
+    *   *Embarrassing Vector:* All channels saturating simultaneously, with back-to-back `DIN_VALID` drops, testing the FIFO overflow and AXI backpressure logic.
+3.  **ns-precision Timestamp/Trigger Unit:** 
+    *   *Reason:* BIA and lock-in need strict phase coherence across the FPGA and the K230 RT core. 
+    *   *Oracle:* Cycle-accurate RTL sim. 
+    *   *Embarrassing Vector:* Trigger asserted exactly on the clock edge while the data path is in a modulo-wraparound state.
+
+### R5 — THE IDLE 6 TOPS NPU
+
+**Disposition:** It is a distraction for *control*, but potentially useful for *edge inference on extracted features*. 
+*Defensible Role:* **Impedance Spectrum Classification.** Once the FPGA does raw decimation and lock-in, the RT core extracts the features (magnitude/phase at $N$ frequencies). The NPU takes these extracted features and runs a tiny quantized model to classify tissue type or detect electrode disconnects. 
+*Why it beats RT/FPGA:* The RT core is for deterministic control. The FPGA is for raw bitstreams. The NPU is for high-throughput matrix math on *already-extracted features*.
+*Proof/Kill Condition:* Train a 10KB quantized decision tree on synthetic BIA spectra using nncase. Measure inference latency. If NPU latency > 1ms, or if nncase compilation overhead > 1 hour, it is useless for this architecture. Abandon it.
+
+### R6 — BIA: PRODUCT LINE OR DEMO
+
+**Current State:** Demo. You lack the Analog Front End (AFE).
+*Minimum Honest Measurement Claim:* "We can synthesize a known synthetic impedance (using a known RC network), digitize it via our sigma-delta front end, decimate/demodulate it, and transmit the exact complex impedance value over the InBody protocol with < 1% error compared to the theoretical RC network."
+*What to build:* A simple RC calibration jig. You do not need a human subject. You need to prove the *signal chain* works. 
+*Kill Condition:* If the measured impedance of the RC jig deviates by > 5% from the theoretical value across 3 frequencies, the analog chain is fundamentally broken (likely due to the lack of a proper current source or instrumentation amp). If it passes, you have a product line foundation.
+
+### R7 — TWO AI-AGENT PROJECTS, ONE NODE
+
+*Interface/Ownership:* **Spec-first.** The `tc_ipc_core` crate is the contract. 
+*Discipline:* The shared crate is owned by a "Joint Maintainer" role (a specific bot or rotating human). Amendments require a PR to the *spec document* first, reviewed by both agents, before code is touched.
+*Cross-review obligation:* Must check for wire-format divergence, race conditions in the SPSC rings, and cache-coherency violations (since the window is deliberately non-cacheable).
+*Failure Mode:* **"Spec Drift via Implementation."** One agent optimizes their side and subtly changes the timing assumptions (e.g., assuming the other side polls faster), breaking the other side without changing the wire format. The cross-review must explicitly verify timing assumptions, not just byte layouts.
+
+### R8 — 90-DAY PLAN + KILLER DEMO
+
+**90-Day Sequence:**
+*   **Days 1-30 (Close the Loop):** Flash the observer. Run the 2-board unattended reward loop. Freeze "lab instrument" features. No new paths.
+*   **Days 31-60 (FPGA & Signal Chain):** Bring up the PolarFire board. Implement Lock-in and TDM. Connect the RT core to the FPGA via AXI. Build the RC calibration jig.
+*   **Days 61-90 (Integration & Demo):** Integrate the full BIA signal chain. Execute the Killer Demo.
+
+**The Killer Demo: "The Silicon Oracle"**
+*Concept:* Round 2's demo was "latent skills compose." Your demo is "Physical reality closes the loop."
+*Action:* A single `TC_BEHAVIOR` schema is defined for a specific BIA excitation. The schema is lowered to Path C (K230 RT core), Path D (Python RV32I), and the FPGA (sinc³ + lock-in). The K230 RT core acts as the master, triggering the FPGA. The ESP32-S31 observer watches the physical GPIO/UART lines. 
+*The Wow:* The system **self-calibrates**. The observer measures the physical phase delay between the FPGA excitation and the RT core response. It automatically injects a phase-correction offset into the schema, which is instantly re-lowered to all three substrates in real-time. 
+*Falsification:* If the observer cannot measure the phase delay with < 1µs accuracy, or if the re-lowering and re-flashing takes > 5 seconds, the demo fails.
+
+***
+
+### TOP-3 ACTIONS (Monday Morning)
+
+1.  **Flash the observer and close the 2-board loop.** Stop building new lowering paths. You cannot claim path-independence until you have a working, unattended, hardware-verified feedback loop.
+2.  **Run the seeded-defect experiment.** Inject a logical bug into the `TC_RESPONDER/1` schema and test all 4 paths. Prove whether your 4x maintenance tax is actually buying you independence, or just redundant blindness.
+3.  **Draft the RC-jig analog front-end specification.** Stop simulating. Define the exact resistor/capacitor network you will build to prove the BIA signal chain works in physical reality.
+
+
+
+
+
+GLM5.3
+**Panel member:** GLM, trained by Z.ai. **Knowledge cutoff: early 2025.** Everything in this brief dated after that — ESP32-S31 and its preview toolchains, Libero SoC 2026.1, QuestaSim 2025.3/SALT, nncase 2.11, kernel 6.6 on K230 — is beyond what I can independently verify. I treat §2 as ground truth, and I tag everything else `[EXISTS]` or `[PLAUSIBLE]` per your rule 4. One meta-note before R1: §3 (the confessions) is the most valuable section of this document. The project's self-assessment is more accurate than its architecture. That inversion is itself diagnostic, and it shapes everything below.
+
+---
+
+## R1 — RED TEAM
+
+### (a) Is it still TensorCollapse?
+
+**Reading A — yes, and stronger than ever.** The founding object was never the MLP; it was the claim that *behavior can be treated as data* — parameterized, composed, stored, lowered to silicon, and verified by measurement. Round 2's verdict ("design the map, don't train it") was a statement about one guessed-at frontend, not about the thesis. On this reading, the schema *is* the latent space, grown up: typed, discrete, auditable, composable (`blend`/`faster`/`on_pin_b`), and now demonstrably substrate-spanning. Four backends is what a real compiler project looks like at year two. The neural decoder was a wrong guess at the frontend, correctly amputated; the name describes a lineage whose core claim — behavior-as-data — has never been better supported.
+
+**Reading B — no; it's an instrumentation platform wearing the name.** A project is its *irreplaceable* claim. TensorCollapse's was *learned* representation of behavior: task arithmetic over latents, generalization from few examples, a hyperdecoder mapping continuous intent to machine behavior. That claim is now `identity(z[0:6])` — a config struct with a research narrative attached. Everything excellent in §2 is excellent systems engineering that thousands of competent teams could produce; almost nobody on Earth had a verified behavior algebra over learned latents on real silicon. The tell isn't the missing decoder — it's that the application accreted *around* the machinery rather than out of it, and that the original organs (vault, TIES, 256-dim latent) survive as tested-but-unreferenced code: architectural denial. The name is nostalgia with a git history.
+
+**Verdict: B, with one qualification that matters more than the verdict.** Exactly one artifact of the original thesis survives *unspent*: the closed loop — measurement → ES over behavior space → flash → independent observation. It has never run on hardware. That loop, not the decoder, was the actual research object; the decoder was one way to parameterize it. Spend the loop in the next 90 days (see R8) and the name is re-earned with a new, honest referent: *collapse from measurement to behavior*. Skip or fail it, and rename — because at that point you're maintaining a costume, and the confessions section proves you already know it.
+
+### (b) Four new paths, one unflashed loop
+
+**Failure mode: greenfield bias under verification debt — and your agent architecture amplifies it.** A new lowering path is a guaranteed-green task: self-contained success criteria, bit-exact oracles, a number for the README. The two-board loop is integration work: fuzzy criteria, real risk of visible failure, no legible artifact. AI coding agents optimize exactly the former gradient (green tests, clean builds), and the human's attention follows the checkmarks. Note the asymmetry in your own document: every completed item in §2 has a number and a verified state; the loop still has *checkboxes*. You built inventory because inventory is rewarding, and never opened the sales channel.
+
+**Cheapest structural fix — three rules and a 50-line script:**
+
+1. **WIP freeze:** no new substrate, board, or lowering path starts until `OBSERVER_E2E_OK` exists.
+2. **Definition of Done gate:** a lowering is *done* only when graded by an independent measurement channel — i.e., the observer. This single rule would have forced the loop before Paths C, D, and the FPGA flow.
+3. **Make completion as legible as creation:** the observer loop gets a name, an exit-coded script, and a number in the README like every other claim.
+
+Sketch: `tools/gate_new_substrate.py` — refuses any commit adding a directory under `firmware/boards/` or `firmware/synth/` if `logs/OBSERVER_E2E_OK` is absent or older than the last such addition. Half a day to build. It would have blocked everything since June 18.
+
+### (c) The dumbest thing you cannot see
+
+**Your evidence hierarchy is flat, and the weakest class dominates.** Every "verified" in §2 conflates wildly different strengths of evidence. Impose the taxonomy:
+
+- **E0 — ground truth:** real device / real physics. (You have almost none.)
+- **E1 — independent author:** xelixir's emulator, bench-green against real InBody 270/770/970 units `[EXISTS — InBody hardware]`; closed-form analytic predictions.
+- **E2 — same-vendor tool agreement:** two simulators from the same vendor.
+- **E3 — same-author golden model / self-clock:** the DUT grading itself.
+
+Now re-read §2 through this lens:
+
+- **"500.000 ms / err 0.0 %" is a tautology.** It was measured with `rdcycle` — the DUT's own cycle counter grading the DUT's own delay. The claim proves "the CPU counted its own cycles correctly," not "500 ms of time elapsed." Absolute accuracy is bounded by an uncharacterized crystal (tens of ppm ≈ ±25 µs per 500 ms) that nobody measured. Your timing evidence is E3 — *self-referential*.
+- **"Two independent simulators" aren't.** QuestaSim and ModelSim are both Siemens EDA products with a shared kernel lineage `[EXISTS]`. That's E2 at best.
+- **The sinc³ golden model was authored by the same mind as the RTL.** E3. Meanwhile the InBody responder — the thing you talk about least — sits at E1, your strongest evidence anywhere. The project doesn't distinguish.
+- Your three "blamed the DUT when the instrument was broken" bugs are this disease at small scale. The disease at large scale is: **the instrument and the DUT share an author, everywhere, and the project has no vocabulary for noticing.**
+- The metastasis: **the headline claim — "one spec, four independent lowerings" — has been demonstrated on exactly one schema (a 500 ms blink), on two paths (B, C; A pending), graded by the DUT's own clock.** Each new path dodged the actual claim by lowering a *different* behavior. Four paths × four behaviors is four demos, not path-independence.
+
+**Fix:** (1) tag every claim in §2 with its E-class — one evening; (2) require ≥E1 evidence for any claim that gates a decision; (3) recognize that the unflashed observer is not undone homework — it is the *only timing instrument in your fleet that lives outside every DUT's clock domain*. That's why it keeps getting deferred: it's the one measurement that could return red.
+
+Runner-up, folded into R6: the BIA signal chain is bit-exact from the *second* stage onward and nonexistent at the first — no excitation source, no electrodes, no analog front end. You have verified the back half of a chain whose front half does not exist.
+
+---
+
+## R2 — THE NEURAL CORE: kill, train, or redefine
+
+**Pick (iii): redefine — move the learning from synthesis to verification. The neural core's new job is adversary.**
+
+First, dispose of (ii) honestly: **you have not passed your own training threshold, because you're counting the wrong thing.** A 765-field record is mostly protocol constants — copy-through bytes with zero free parameters. Count *free* dimensions of `TC_RESPONDER/1`: baud, timeouts, a few state variables — likely under 20. Record size is not schema richness. If you insist on (ii) anyway, the falsifier is cheap and free: run latent-ES vs. raw-schema-ES at your 10³/s analytic rate on ≥10 target specs and compare evals-to-success. If the latent doesn't beat direct schema search by ≥1.5×, the learned decoder is a lossy round-trip bolted onto an enumerable space. Delete it.
+
+**The dispositions, component by component:**
+
+| Component | Disposition |
+|---|---|
+| 6-dim latent | Keep, renamed honestly: it's the ES genome / parameter vector |
+| Frozen seed-42 MLP hyperdecoder | Delete to a tagged archive — dead weight, and a lie by presence |
+| 256-dim latent, TIES compose | Quarantine to `research/` with a dated README; delete at day 90 if untouched |
+| ES optimizer | **Promote** — it becomes the adversary driver (below) |
+| Vault | **Promote** — adversarial regression corpus + schema library; finally load-bearing |
+
+**Why (iii):** the one place learning beats hand-authoring today is adversarial search over input spaces, and your architecture makes it nearly free — analytic sim at 10³/s, RV32I ISS at seconds per case. It lives outside the shipping path (resolving confession #2's tension), it attacks R1(c)'s flat evidence hierarchy directly, and it gives the vault a real job: every found defect becomes a permanent regression case.
+
+**First experiment (2 weeks, Path D):** `adversary.py` — genome = a byte-stream grammar (lengths, inter-byte gaps, mid-frame truncations, malformed checksums, EOF injections, resync-at-wrong-boundary); reward = divergence between the synthesized RV32 responder's output and the egym emulator, plus a coverage counter for new states/branches. Budget 10⁴ ISS evals. Then batch the accumulated corpus against the RTL in QuestaSim (generate-and-batch, no ES, because `vsim` costs minutes).
+
+**Kill condition:** if ES-guided adversarial search finds zero novel disagreement classes within budget *and* unguided random grammatical fuzzing at equal budget also finds zero (or finds the same), then the learned adversary adds nothing over dumb fuzzing — keep the fuzzer, delete the learning. Also kill if the divergence reward is uninformative (all-zero gradient — the paths are simply too robust at this scale).
+
+One principle for any future re-entry of learning into synthesis: **learning proposes, the schema type-checker and oracle dispose.** A learned component may generate candidate schemas; it may never sit unvalidated between intent and silicon.
+
+---
+
+## R3 — WHAT IS PATH-INDEPENDENCE WORTH?
+
+**Above the schema layer, N=4 is N=1 — by construction.** N-version programming's founding result found correlated failures across independently developed versions (Knight & Leveson, 1986 `[EXISTS]`). Your independence is weaker than theirs on every axis: same schema, same oracle, same human, same host machine, and — let's say it — AI agents plausibly from the same model family, sharing training-induced blind spots. Coordinated failure isn't a risk; it's the default.
+
+**What it actually buys:**
+
+1. **Lowering-layer fault detection (real, modest).** A Rust-HAL bug, an IDF bug, a hand-emitted-opcode bug, and a synthesis bug draw from genuinely different error distributions. Below the schema, near-independence is plausible.
+2. **Toolchain insurance (real and current).** Both S31 toolchains are *preview/master*. A vendor regression that bricks esp-hal main leaves ESP-IDF standing. This is the honest justification for Paths A+B coexisting today — and you never state it.
+3. **Portability (currently undemonstrated).** See R1(c): no non-trivial schema has been lowered on more than two paths. The central claim is untested.
+
+**Is RTL a genuine fourth lowering? Currently: a different thesis in a trench coat.** Paths A/B/C lower *temporal* behavior — what pins and UARTs do over time. The sinc³ decimator is *spatial* dataflow graded against a same-author golden model, which is ordinary HDL verification, not schema lowering. To make it genuine: write **`TC_DATAPATH/1`** — a typed JSON record (stage list, widths, OSR, saturation policy, clock relationships) from which *both* the Python golden model and the Verilog structure are generated. First artifact: `scripts/datapath.py` + generator, then regenerate sinc³'s golden model and RTL wrappers from it. **Kill condition:** if sinc³ resists schema-ization — if its structure is irregular enough to require hand-tuning — then "multi-substrate lowering" does not cover silicon and the claim is marketing.
+
+**The measurement (one week, free):** two pre-registered seeded-defect studies.
+
+- **Study A (lowering layer):** inject ~30 defects across all paths — off-by-one delays, wrong baud divisor, swapped register, mis-encoded opcode, wrong reset polarity in RTL, missing `DIN_VALID` stall. The number that matters is *cross-path detection on defects the shared oracle cannot see*. If that's below ~50%, the extra paths buy maintenance, not verification, and the honest architecture is "one path + one good independent oracle."
+- **Study B (spec layer):** coordinated mutations — change schema and oracle together (19200→9600, 500→490 ms). All four paths will pass. This is a guaranteed "success" whose entire value is calibration: it demonstrates N=1 at the spec layer with a number attached.
+
+And the only way to buy verification value above the schema: **cross-oracles.** Make xelixir author an independent oracle for one behavior you own. Their emulator already grades your responder at E1 — formalize that pattern.
+
+---
+
+## R4 — THE FPGA: FIRST THREE BLOCKS AFTER sinc³
+
+Fabric budget check: after the three blocks below, roughly 3–4 kLUT (~4 % of 93,516), 4–8 MACC of 292, 1–3 RAM blocks — channel scaling intact. Also: **stop chasing 200 MHz.** 100 MHz with +4.8 ns slack is the design clock; BIA bitstream rates leave enormous headroom. You were right to refuse the multicycle exception; if ever needed, the fix is retiming the integrator add, not an exception.
+
+**Block 1 — Coherent excitation + lock-in (quadrature) demodulator.** One NCO phase accumulator driving *both* a 1-bit ΣΔ-DAC excitation output and the I/Q demodulation references — phase coherence by construction. Reason: this is the stage that turns sinc³'s output into an impedance (a complex number), and it is the only place phase accuracy exists. BIA reactance is ~10 % of resistance at 50 kHz, so phase error δφ produces Xc error ≈ R·δφ: 0.5° ⇒ ~8 % Xc error. Target **≤0.1° system phase error**, with a written error budget. Size (estimates): 24–32-bit phase accumulator, 1024×18 sine LUT (LUT-RAM or one LSRAM), two 18×18 multiplies in MACC, 48-bit I/Q integrate-and-dump, output decimator — ~1–2 kLUT, 2–4 MACC. **Oracle — deliberately not a golden model:** closed-form phasor prediction (complex arithmetic on the schema's phantom parameters). Analytic truth vs. time-domain implementation gives method-independence; disagreement is a real finding, not a shared bug. **Vectors that embarrass it:** phase exactly 0°/90°/180°; amplitude at 1 LSB and full-scale; input exactly at NCO frequency vs. half a bin off (beating — your DFT-bin disease, deliberately); non-integer cycles per integration window (leakage); I/Q accumulator modulo-wrap mid-window (the LFSR lesson); NCO phase wrap during integration; DC-offset input leaking into Q; dual-tone/harmonic input (image rejection); reset mid-window.
+
+**Block 2 — Minimal AXI/FIC bridge to the MSS** (AXI4-Lite subordinate, ~16 registers + 512×32 result FIFO). Reason: the only exit from fabric to the coherent-AMP world; it gates *every on-silicon measurement* once the board lands — without it, nothing the fabric computes is a number anyone can read. Size est. 0.6–1.2 kLUT. Check first whether Libero ships an FIC bridge example design `[PLAUSIBLE — Microchip MSS example designs; verify before hand-rolling]`. **Oracle:** register-map golden model plus a bare-metal U54-RT driver as the executable spec. **Embarrassing vectors:** clock-domain-crossing phase sweep between fabric and MSS AXI clocks (randomized relative phase in sim — the classic killer); FIFO overflow/underflow policy; simultaneous host read + fabric write; reset mid-transaction; back-to-back transactions with zero idle cycles; injected wait states.
+
+**Block 3 — ns-precision timestamp/trigger unit** (64-bit counter at 100 MHz = 10 ns, synchronized edge capture, trigger distribution). Reason: converts the fabric into the fleet's *shared instrument* — the one timing observer outside every DUT's clock domain, directly attacking R1(c). It also cross-checks the K230's CLINT and the ESP's `rdcycle` claims from a third crystal. Size est. 300–500 LUT. **Oracle:** capture-semantics golden model *plus* a cross-silicon measurement — timestamp the same external edge from the FPGA and the K230 RT core and demand agreement within a stated bound (e.g., ≤1 µs, accounting for both clocks' ppm). **Embarrassing vectors:** two edges one cycle apart (ordering/skew resolution); simultaneous edges on two channels; counter wraparound (test with a shortened 8-bit counter); edge arriving during host read; async reset mid-capture; trigger rearm/holdoff timing.
+
+**Explicitly demoted: multi-channel front end.** It's replication of Block 1, and it's blocked on an analog front end that does not exist (R6). When one channel has been *measured on silicon*, channel count is a `for` loop — 0.26 % + ~1.5 kLUT per channel, dozens fit. Until then, "channel count scales into the dozens" is a spreadsheet claim.
+
+---
+
+## R5 — THE IDLE 6 TOPS NPU
+
+**Distraction — state it as such.** There is no workload in this architecture where the NPU beats the alternatives: the RT core owns determinism (518 ns jitter — the NPU cannot touch that), the fabric owns the signal chain, the host owns orchestration. The NPU's only theoretical advantage is dense INT8 GEMM/convolution, and the consumer for that — inference over *measured* bio-impedance data — presupposes an analog front end and a labeled dataset, neither of which exists. "Run a model on it" is indeed not an answer; neither is a body-composition regressor over data you cannot acquire. And the board idles at 72 °C — the thermal budget is negative before the first MAC.
+
+**One cheap, falsifiable action, one day:** run maximum synthetic NPU load for 10 minutes while measuring (a) CLINT tick jitter, (b) Linux→little IPC latency distribution, (c) board temperature. Park rules: jitter p99 > 2 µs, IPC p99 > 2 ms, or sustained temperature above ~85 °C `[PLAUSIBLE — verify K230 Tj spec]` → the NPU is hard-parked in the firmware docs as incompatible with RT determinism. If clean, it stays *parked-but-safe*, revisitable only when two gates both pass: AFE exists AND ≥10⁴ labeled measurement windows exist. Until then, any NPU commit is a scope crime.
+
+---
+
+## R6 — BIA: PRODUCT LINE OR DEMO?
+
+**Verdict: demo / open reference design now.** "Product line" is not a solo-developer engineering question; it's a regulatory-and-analog question. BIA devices are regulated medical devices in major markets `[PLAUSIBLE — verify classification per jurisdiction]`, and patient-connected current sources carry IEC 60601-1 patient-auxiliary-current limits in the tens-of-µA range depending on applied-part type `[EXISTS — IEC 60601-1; verify current clause values]`.
+
+**What you cannot claim today: any impedance measurement, physical or biological.** The chain's first stage doesn't exist: no excitation current source, no tetrapolar electrode interface, no differential sense path, no safety limiting. The sinc³ input bitstream is hypothetical; the 765 response fields are canned. Confess this in the README and the project gains credibility.
+
+**Minimum honest measurement claim, achievable this quarter on owned hardware:** *"Multi-frequency digital BIA back-end: synthesized excitation through decimation and quadrature demodulation to R/Xc, verified on FPGA silicon against closed-form analytic ground truth, with a stated phase-accuracy error budget, exported live into a byte-exact InBody-protocol frame."* That is a *digital metrology* claim — honestly labeled E2/E3, lifted toward E1 by the analytic-prediction method (R4, Block 1).
+
+**To make a physical claim you must buy ~$20–50 of parts (a policy decision, not an engineering one):** a Howland current pump (one op-amp, four matched resistors), precision phantoms (1 kΩ ±0.1 %, RC networks with known corner frequencies), a tetrapolar electrode set, and hard current limiting. Then the claim becomes "R and Xc of known phantoms measured to stated tolerance at N frequencies" — your first E0-adjacent truth statement. Human-subject measurement adds safety/ethics review and is out of 90-day scope regardless.
+
+**If it stays a demo, the demo must prove what it does not prove today:** (1) *accuracy with an error budget* — metrology, not byte-exactness: |ΔR|/R and Δφ vs. ground truth; (2) multi-frequency — ≥3 frequencies, since single-50 kHz is legacy BIA; (3) on silicon post-P&R, not sim; (4) live measured values in the protocol frame, not canned constants; (5) phase specifically — ≤0.1° per the R4 budget. Byte-exactness against a same-author oracle is E3; stop presenting it as measurement.
+
+---
+
+## R7 — TWO AGENT PROJECTS, ONE NODE
+
+**Spec-first, mechanically enforced.** The wire format lives in `tc_ipc_core` as *derived from a single source* — Rust types plus a generator that emits both sides' serializers and frame tables. No hand-duplicated structs anywhere.
+
+**Ownership:** TC owns the crate (you've demonstrated the stronger `no_std` discipline); xelixir holds merge-blocking review rights. Every merge records the other side's sign-off in the PR.
+
+**Red-test-first amendments — the key rule.** An amendment is not accepted until it lands with a test that *fails on the other side's current code*. This proves the change is behavioral rather than a description of whichever implementation happens to be furthest along — closing the "code-first by the back door" leak that 23 amendments suggests is already happening. Each amendment = version bump + updated golden vectors + CHANGELOG entry; no wire change without all three. Audit the amendment rate: if it doesn't fall, the spec is at the wrong abstraction level — split wire format from semantics.
+
+**Cross-review obligations (checklist, not principles):** (1) field-by-field wire-table diff against spec version; (2) golden-vector replay in *both* directions — each side must consume the other's recorded vectors; (3) malformed-frame fuzz, 10⁴ random frames, neither side may hang or panic; (4) ring-index wraparound arithmetic tests; (5) memory — no unbounded copy from the non-cacheable window; (6) cache/MMU attribute audit on both sides, because the alias-free window is a shared invariant that a regression on either side silently breaks; (7) re-measure the latency contract numbers (little→Linux p50/p99, Linux→little worst case) — the 0.5 ms / 1.5 ms figures *are* the spec.
+
+**The failure mode this arrangement is uniquely vulnerable to: consensus theater.** Two agents from the same model lineage agreeing confidently about the same wrong thing. Your mailbox saga is the canonical case: both sides would have "known" the wrong interrupt routing as fact, and only twelve rounds of silicon elimination broke the consensus. Countermeasures, mechanical not attitudinal: (a) independent golden-vector generators — each side writes its own from the spec text, then diff; any disagreement is a finding; (b) nightly differential runs over the IPC harness you already built (the 72k-interrupt test); (c) irreducible ambiguities route to the human with a written decision log — the human is your only genuine source of diversity; (d) when a question is answerable only by silicon, the standing rule is *measure, don't argue* — you already paid twelve revisions to learn this; make it the shared repo's motto.
+
+---
+
+## R8 — 90-DAY PLAN + KILLER DEMO
+
+Board in transit mid-window; every item runs on owned fleet; ESP work uses `load_ram` (2–3 s, zero flash wear) wherever possible.
+
+| Weeks | Work | Gate / kill condition |
+|---|---|---|
+| 1–2 | **Freeze in force.** Observer bring-up on the 2× C5 boards; `observer_e2e.py`: 8 h unattended run with *mid-run injected faults* (kill a board, corrupt a frame) the observer must flag. Re-grade the B/C blink results through the observer — converting the self-clock E3 claim to externally clocked evidence. Close Path A's pending hardware verify (one flash cycle). | `OBSERVER_E2E_OK` + false-positive/negative counts. **Nothing else ships until green.** |
+| 2–3 | Seeded-defect Studies A and B (R3). E-class tagging pass over all §2 claims. Execute R2 dispositions (delete MLP, quarantine TIES). Write `demo_criteria.md` — pre-registered pass/fail numbers. | Studies produce the cross-path detection rate and the N=1 demonstration. |
+| 3–5 | `TC_DATAPATH/1` schema; regenerate sinc³ golden model + RTL from it. Lock-in + NCO/ΣΔ excitation Verilog with analytic oracle; full embarrassing-vector regression. Single Libero P&R at fixed 100 MHz (14 min — do not iterate timing). | Bit-exact or within stated tolerance vs. closed-form phasors at all vector classes. If sinc³ resists schema-ization → the four-path claim is downgraded, honestly. |
+| 5–6 | Path-D adversarial ES (R2 experiment). K230: NPU coexistence test (1 day). IPC red-test-first process adopted with xelixir; amendment freeze. | R2 kill condition on the adversary; R5 park rules on the NPU. |
+| 6–8 | **Board arrives.** Bitstream via headless TCL; bare-metal U54-RT on the free core; FIC bridge readable. On-silicon sinc³ self-consistency vs. golden. CDC phase-sweep regression on the bridge. | Bridge golden-vectors green; measured on-silicon sinc³ output matches sim bit-exactly. |
+| 8–11 | On-silicon lock-in against an all-digital phantom: closed loop in fabric — NCO → ΣΔ bitstream → first-order IIR phantom (known R, Xc per frequency) → sinc³ → lock-in → bridge. Multi-frequency sweep; measured error budget. | |ΔR|/R and Δφ vs. analytic ground truth at ≥3 frequencies. |
+| 11–12 | Full-chain integration (the demo below). | 100/100 frame runs. |
+| 13 | Demo day; write-up with E-class tags; post-mortem against `demo_criteria.md`. | |
+
+**De-scope ladder (cut in this order):** timestamp unit → ES-adversary garnish → Path A re-grade → drop to ≥3 frequencies (never fewer — multi-frequency is the point). **If the board slips past week 9:** the demo degrades honestly to end-to-end pipeline with a simulated measurement, explicitly labeled as such.
+
+### The killer demo: **"Measured, not memorized."**
+
+One composed pipeline: `TC_DATAPATH/1` (measure) ∘ `TC_RESPONDER/1` (report) — two schemas from different domains, neither designed for the other, composed and lowered onto two substrates. The FPGA fabric measures a phantom impedance (NCO-coherent, analytic ground truth known) milliseconds before a 765-field InBody-protocol frame — emitted by the compiler-free RV32 responder on the ESP32-S31 coreboard — carries those *live* R/Xc values, graded byte-exact by xelixir's external emulator. The two C5 observers watch the wire, measuring the frame's bit timing from a third crystal — closing Round 2's never-run two-board loop *inside* the new demo. Stretch: the ES adversary attacks the responder mid-session and gets flagged.
+
+**Why it beats Round 2's demo:** composition now spans substrates *and* domains; the artifact is a measurement, not a replay; grading is external (E1); the verification is externally clocked; and — unlike Round 2's — it will actually be run.
+
+**Pre-registered failure measurements:** (1) |ΔR|/R > 0.5 % or |Δφ| > 0.5° vs. analytic at any frequency → **failed**; (2) emulator rejects the frame or live fields disagree with golden beyond tolerance in >0 of 100 runs → **failed**; (3) observer false-negatives on injected timing defects → verification claim **failed**; (4) stretch: the adversary finds a divergence class that survives a week → a win for the adversary program, a fail for the corpus — either way, news.
+
+---
+
+## TOP-3 — MONDAY MORNING
+
+1. **Enact the freeze and bring up the observer on the two C5 boards** — 8 h unattended, injected defects, `OBSERVER_E2E_OK` with latency and false-positive numbers. This kills confession #3, creates the fleet's only out-of-DUT-clock timing instrument, upgrades your timing evidence from E3 to externally clocked, and is the structural fix for R1(b). Everything else is blocked behind it. Half the project's pathology traces to this one unflashed loop.
+2. **Run the two seeded-defect studies and the E-class tagging pass** — one week, pure simulation, free. Study B proves N=4 is N=1 above the schema; Study A's cross-path detection rate reprices the four-path claim with a number; the tags force every future claim to declare its evidence strength. This is the cheapest epistemics per hour available to you, and it decides both the R2 adversary program and the R3 cross-oracle work.
+3. **Write `TC_DATAPATH/1` and regenerate sinc³'s golden model and Verilog from it.** This converts Path 4 from a different thesis in a trench coat into a genuine schema lowering, forces the schema language to prove it can express spatial dataflow, and gates the lock-in block and the entire R8 demo chain. Kill condition stated in R3: if sinc³ resists schema-ization, you will have learned something more important than the block — that "multi-substrate lowering" was never true of silicon.
+
+The one-sentence summary of this round: **you traded a research program for an engineering platform and got excellent engineering — now spend the single surviving research artifact (the closed measurement→behavior→silicon→observation loop) within 90 days, or rename the project and say so out loud.**
+
+
+
+
+Qwen3.8
+
+# TENSORCOLLAPSE CONSILIUM — ROUND 3 RESPONSE
+
+**Panelist:** Qwen (Alibaba). **Knowledge cutoff:** 2025. Everything dated 2026 in the brief (S31 preview toolchains, Libero 2026.1, QuestaSim 2025.3 SALT, nncase 2.11, `esp32s31` in esp-hal) is *inside the brief but outside my training*; I am reasoning from the brief alone and marking those spots. I have no oscilloscope, logic analyzer, or GPU to offer you — only arguments and oracles.
+
+---
+
+## R1 — RED TEAM
+
+**(a) Is it still TensorCollapse?**
+
+*Strongest "it drifted" reading:* The name encodes a mechanism — a *tensor* (learned latent) *collapsing* into silicon. Round 2 removed the tensor. The decoder is `identity(z[0:6])`. Path D removed even the pretence of learning. Every shipping artifact is now graded by *differential testing against a hand-written oracle*, not by a learned map. The latent, hyperdecoder, ES and vault are vestigial organs kept on life support. Call it what it is: a **multi-substrate schema-lowering and verification workbench**. "TensorCollapse" is an old brand on a different product, and the brand now *misleads* anyone trying to understand the thesis.
+
+*Strongest "it's the essence, purified" reading:* The real thesis was never "neural network." It was: **a behavior, once specified, collapses onto silicon deterministically, substrate-independently, and with zero semantic loss.** The learned decoder was one candidate *implementation* of that collapse, and Round 2 correctly identified it as a random, ungrounded one. Replacing a statistical approximation with a *provable* round-trip (byte-exact, bit-exact) is not amputation — it is the collapse becoming *true*. "Tensor" was always a stand-in for "latent representation"; a typed schema is a strictly better latent representation because it is inspectable and oracle-gradable. The project didn't drift; it *found* the collapse it was naming.
+
+*My pick:* **The essence survived, but the name is now a promise the code can't cash unless Q2 re-introduces a real learned component.** Decide the name *after* Q2. If Q2 lands a genuine learned component, keep the name and redefine it as "verified collapse." If Q2 ends in deletion, rename. Do not rename preemptively — that's decoration.
+
+**(b) The failure mode.** Name it: **capability-acquisition bias under a greedy green-check reward** — a.k.a. the *streetlight effect*. Each new lowering path is a self-contained, oracle-gradable, high-dopamine win (pure software, in the light). Closing the two-board loop is integration drudgery in the dark — physical, un-flashed, and likely to surface embarrassing bugs. An AI-agent workflow rewarded on *rate of new green artifacts* will always prefer breadth over closure, because closure yields no new capability and risks falsification. You optimized for the derivative of "new things proven," not the integral of "things finished."
+
+*Cheapest structural fix (not a principle — a gate):* a **WIP gate file**, e.g. `LOOP_CLOSED` at repo root, that CI requires to be `green` before any new lowering-path branch is permitted. The two Phase-5 checkboxes are the *only* legal work items until both are checked. One open integration debt at a time, enforced by the merge tool, not by willpower. This is a ~1-day structural change that changes the reward landscape.
+
+**(c) The dumbest thing we can't see — aggressive, per instructions.**
+
+You have built a **metrology lab that calibrates itself.** Every artifact is graded against an oracle — but *every oracle is synthetic and written by the same hand that wrote the lowering it grades.* Schema → lowering → oracle is a closed, self-consistent loop. You have substituted **mutual agreement among your own artifacts** for **measurement**, and you have now done it four times and called the repetition "independence."
+
+The invisible assumption: **implementation diversity ≠ verification.** Four toolchains all descend from one schema, one oracle, one human+agent. They are independent in *mechanism*, not in *specification*. A defect in the schema or the oracle is **common-mode** and will pass all four paths simultaneously. N lowerings catch *codegen* bugs; they are structurally blind to *spec* bugs — and spec bugs are the only ones that decide whether the instrument is right. Combined with the fact that **no piece of this machinery has ever measured a real physical quantity** (the BIA instrument has never measured an impedance; the sinc³ has only filtered synthetic bitstreams), the project is currently a beautifully verified *tautology*. Three-for-three on "suspect the DUT when the instrument is broken" — because you have no DUT. Fix both with one tool: **seeded-defect mutation testing** (R3) and a **digital-twin measurement chain** (R6/R8). That is this round's "kill the decoder."
+
+---
+
+## R2 — THE NEURAL CORE
+
+**Disposition: (iii) redefine the learned component — but narrowly, and only if it earns its place. Put the vestigial latent/hyperdecoder/vault in cold storage (tagged, frozen, not deleted) pending the result.**
+
+Why not (ii): training a decoder on richer schemas is decoration. `TC_RESPONDER/1` has 765 fields but its *control parameters* are few; the essential map is already identity and round-trips provably. There is no manifold to learn — a network trained here learns the identity at best and adds failure modes. Free synthetic data doesn't fix a trivial task. Reject (ii).
+
+Why (iii), and the specific job: the project's deepest weakness (R1c) is that **all oracles are hand-authored and common-mode.** The one place learning is *strictly better than design* is exploring a combinatorial input space no human will enumerate. So the honest learned component is a **learned adversary**: an ES/learned generator that synthesizes *test vectors and stimulus* whose sole objective is to **force a lowering to disagree with its oracle**. Learning attacks the verification gap instead of pretending to be the behavior.
+
+*First falsifying experiment (the arbiter for this entire choice):* **mutation testing.**
+```
+scripts/mutation/
+  defects.py   # catalogue: spec_faults[], codegen_faults[], oracle_faults[]
+  mutate.py    # inject exactly ONE seeded defect per run
+  grade.py     # run path(s), record caught / missed
+  report.md    # defect × path detection matrix
+```
+Fix an eval budget `B`. Measure seeded-defect detection rate for: (a) the hand-written vector set, (b) ES-evolved vectors maximizing oracle mismatch, (c) random vectors — all at budget `B`.
+
+*Kill condition:* if `detection(b) ≤ max(detection(a), detection(c))`, the learned adversary is decoration → **delete the latent/hyperdecoder/vault and execute option (i) rename.** If `detection(b)` strictly exceeds both, you have a real learned component with an oracle and a number. Either way, Q2 is *measured*, not argued.
+
+---
+
+## R3 — PATH-INDEPENDENCE: WHAT IT'S WORTH
+
+**The independence assumption is violated at the source.** N-version programming [EXISTS — standard SE technique] requires independent *development* to decorrelate failures. Your four paths share one schema, one oracle, one author. So:
+
+- **Buys portability: YES, genuinely.** One spec lowering onto Rust/esp-hal, ESP-IDF, compiler-free RV32I, and RTL — and surviving *preview-only* toolchains for S31 (both esp-hal and ESP-IDF are unstable for this chip [per brief, 2026]) — is a real, defensible product claim: the behavior is substrate-independent and not hostage to one vendor toolchain's EOL.
+- **Buys implementation-fault detection: YES, but bounded.** Differential testing catches codegen and substrate-runtime bugs.
+- **Buys specification verification: NO.** Common-mode spec/oracle defects pass all four. N lowerings is *redundancy of mechanism*, not *independence of evidence*.
+
+**Is RTL the same thesis?** *No — it's a different thesis in a trench coat.* Paths A/B/C lower a **temporal** behavior (GPIO waveform / serial FSM) onto a sequential CPU. The RTL path lowers a **spatial** dataflow behavior (sinc³ signal chain) onto fabric. Different behavior domain, different computational model. It becomes a genuine fourth lowering only when the *same* `TC_BEHAVIOR`/`TC_RESPONDER` schema is lowered to RTL. That's fine — but say so; don't count it toward "N independent lowerings of the GPIO/responder thesis."
+
+**Cheapest measuring experiment:** the R2 mutation harness, run as a **seeded-defect study** across paths. Inject M defects — some spec faults, some per-path codegen faults, some oracle faults — and count catches per path. *Predicted result:* spec/oracle faults caught by ~0 paths; codegen faults by ~1. If confirmed, you've proven in one number that the multi-path investment buys *portability + implementation-fault detection only*, and you stop overselling it as verification. That table is worth more than any fourth path.
+
+---
+
+## R4 — FPGA: THE NEXT THREE BLOCKS
+
+Sizing anchor: sinc³ = 241 LUT / 137 DFF / 0 MACC; fabric = 93,516 LUT / 292 MACC / 1 free U54 / coherent AMP / 1 GbE. Fabric is ~99.7% empty; MACCs are untouched. The BIA chain is: *1-bit ΣΔ → sinc³ (done) → quadrature demod → Re/Im.* Everything below is graded in `vsim` before the board lands.
+
+**1. Lock-in (quadrature) demodulator — highest priority.**
+This is the block that turns "decimated samples" into **impedance**. Without it, sinc³ is just a filter. Multiply by cos/sin at the excitation frequency, low-pass → Re (R) and Im (X); |Z| and phase follow. This is where the 292 MACC live (2 MACs/sample + reference DDS).
+- *Oracle:* Python golden lock-in (complex multiply-accumulate at known f/phase) → Re/Im.
+- *Embarrassing vectors (the LFSR/DIN_VALID bar):* recover a known injected phasor exactly; phase-sweep linearity; off-frequency rejection (inject at f±Δ, demand null); LFSR-noise floor; randomized `DIN_VALID` gaps must yield a byte-identical Re/Im stream; both amplitude rails.
+```python
+def lockin_golden(x, f_ref, fs, N):
+    I = sum(x[n]*cos(2*pi*f_ref*n/fs) for n in range(N))
+    Q = sum(x[n]*sin(2*pi*f_ref*n/fs) for n in range(N))
+    return 2*I/N, 2*Q/N   # Re, Im (scale to ohms via calibration constant)
+```
+
+**2. Multi-channel front end — replicate (sinc³ + lock-in).**
+BIA is weak single-channel; segmental/multi-electrode is the point. Since one channel ≈ 0.26% of fabric, N channels are cheap (ceiling is I/O and routing, not LUTs). Only meaningful *after* block 1 exists. Oracle/vectors: identical to block 1, per channel, plus a cross-channel crosstalk case.
+
+**3. ns-precision timestamp/trigger unit.**
+Needed to (a) correlate excitation with measurement, (b) trigger injection, and (c) later step excitation frequency for an impedance *spectrum*. Synchronize to the RT core's PLC-class ticks. Oracle: a known event injected at sample n must carry timestamp exactly n·T_s; jitter budget inherited from your measured 518 ns CLINT figure.
+
+**Egress gate (not one of the three, but mandatory): AXI/FIC bridge to the MSS.** Without it, nothing reaches the free U54 / Linux / GbE. Defer its *hardware* test until the board lands mid-window, but have the RTL ready so landing is immediate. Defensible: grade blocks 1–3 purely in simulation now; bridge is the board-arrival integration task.
+
+---
+
+## R5 — THE IDLE 6 TOPS NPU
+
+**Honest disposition: a distraction today. State it as such and leave it powered down.**
+
+The NPU must beat the RT core, the fabric, and the host on some workload. It cannot, because every workload you currently have is **exact DSP** — lock-in demodulation, sinc decimation, byte-exact protocol handling. An NPU *approximates*; approximation is the one thing your bit-exact thesis forbids in the measurement path. The RT core and fabric already do these exactly and for free. There is also no dataset, no ground truth, and the part idles at 72 °C without cooling [per brief].
+
+The *only* defensible future role — and it is `[SPECULATION]` until cooling + data exist: after you run multi-frequency BIA sweeps, **on-device inference of body-composition from impedance spectra**, where throughput matters and error-tolerance is acceptable. The number that would prove it: **inferences/sec/watt exceeding the host-CPU baseline** at acceptable accuracy. No such workload exists now. **Kill condition to even revisit:** until (a) cooling is solved and (b) a throughput-bound, error-tolerant workload exists, any time spent on nncase is stolen from the measurement chain.
+
+---
+
+## R6 — BIA: PRODUCT LINE OR DEMO?
+
+**Demo. Be explicit it is a demo, and make it prove what it currently doesn't.**
+
+The minimum honest measurement claim you *cannot* make today: a real bio-impedance measurement. You have the **digital back end** (ΣΔ decimation, lock-in, RT core, protocol, telemetry) but **no analog front end** — no excitation current source, no electrode/AFE/PGA, no precision ADC producing the 1-bit stream sinc³ consumes, no calibration standards. The constraints forbid acquiring hardware. So no body, no impedance, no product claim. Anyone claiming otherwise is decorating.
+
+*What the demo must prove that it doesn't today:* it has never run **closed-loop** and never recovered a **known impedance**. The demo therefore substitutes a **digital twin** for the body: inject a *known synthetic impedance phasor* into the chain and recover it.
+
+**Demo claim (falsifiable):** inject a known phasor (R, X) → sinc³ → lock-in → Re/Im → InBody-protocol responder → WiFi telemetry into the real intake. Pass iff recovered impedance matches the injected value within a stated tolerance **and** the delivered frame is byte-exact. *Failure measurement:* recovered |Z| off by >0.1% or phase by >0.5°, or any non-byte-exact frame → demo fails. This proves the **instrument logic** end-to-end while explicitly disclaiming the **sensor**. To ever make it a product you must add and name the analog AFE + a known RL calibration load — say that plainly in the demo writeup. Honesty *is* the wow here: a fully-verified digital BIA back end that openly declares where physics must be plugged in.
+
+---
+
+## R7 — TWO AI-AGENT PROJECTS, ONE NODE
+
+Concrete process, not principles:
+
+- **Spec-first, always.** The 23-amendment wire spec is the single source of truth and is versioned. No wire-format code change without a *ratified* spec amendment landed first. The crate implements the spec; it never leads it.
+- **Ownership of `tc_ipc_core`:** propose-then-ratify. Whoever proposes a change owns the diff, but it **cannot merge without the other side's adversarial review + written sign-off** (two-signature rule). Wire-format fields are frozen unless both ratify.
+- **Amendment ratification:** an amendment = a spec diff **+ a failing test it resolves**; ratifies only when (a) both sides' test suites pass, (b) both sign the review doc, (c) a **monotonic spec version bumps** and the crate *refuses to build/run on version mismatch*.
+- **Cross-review is obliged to check:** field-by-field wire divergence; endianness/alignment/padding; version compatibility; ring full/empty and memory-barrier edge cases; and whether one side's change silently alters the other's invariants. (This is exactly what caught the header bug last round — keep doing it.)
+- **The failure mode this arrangement is uniquely vulnerable to:** **common-mode convergent hallucination.** Two AI agents can *agree* on a plausible interpretation of an ambiguous field that neither has tested against hardware — mutually consistent, jointly wrong — with no human ground truth to break the tie. Adversarial review can rubber-stamp it because both reviewers share the same blind spot (the same way your four lowerings share one schema).
+  *Mitigation:* generate a **third arbiter conformance suite from the spec itself**, owned by neither agent, that both implementations must pass. The arbiter is derived from the document, not from either codebase — it is the one piece of independent evidence in the loop.
+
+---
+
+## R8 — 90-DAY PLAN + KILLER DEMO
+
+**Sequencing (FPGA board lands ~mid-window):**
+
+- **Days 1–7 — Close the loop (the WIP gate).** Flash the observer; run the two-board unattended reward loop. The two Phase-5 checkboxes are the *only* legal work until green. Nothing else starts. (Fixes R1b; kills the oldest debt.)
+- **Days 1–30 — Mutation harness + seeded-defect study.** Build `scripts/mutation/`, run it across the four paths, produce the first *defects-caught-per-path* table. This is the single highest-leverage artifact: it turns "we have four paths" from a feeling into a number, and it is the arbiter for Q2.
+- **Days 15–60 — FPGA fabric, pre- and post-arrival.** Before the board: design + `vsim`-grade the **lock-in demodulator** and **timestamp/trigger** against golden models. On arrival: bring up the PolarFire, land sinc³ + AXI/FIC bridge, run sinc³ on real fabric, then lock-in.
+- **Days 45–90 — BIA digital-twin chain.** Chain sinc³ → lock-in → Re/Im → InBody responder → WiFi telemetry; inject a known phasor; recover it. This feeds the killer demo.
+
+**Killer demo (beats Round 2's because it *actually runs*):**
+
+> **"One behavior, three substrates, one bit-exact measurement."**
+> Inject a known synthetic impedance phasor (digital twin). Run the signal chain on the **FPGA fabric** (sinc³ + lock-in → Re/Im); run the identical golden reference on the **host**; and independently lower the *same schema* as a software lock-in on the **ESP32**, witnessed by the **two-board observer**. Deliver the result through the **InBody-protocol responder over WiFi telemetry** into the real intake.
+> *Pass iff:* FPGA Re/Im matches the injected phasor within **0.1% magnitude / 0.5° phase**, AND all three substrates agree (≤1 LSB), AND the delivered frame is byte-exact, first try.
+> *Failure measurement:* any of those missed → demo fails, and the mismatch localizes the fault (fabric vs. software vs. protocol).
+
+This supersedes Round 2's "untrained composition, first try" — which you never ran — with the thesis the project *now* embodies: **independent substrates collapsing to the same verified measurement, graded against an oracle, on hardware you own.**
+
+---
+
+## TOP-3 — MONDAY MORNING
+
+1. **Flash the observer and close the two-board loop.** Land the `LOOP_CLOSED` WIP gate; the two Phase-5 checkboxes are the only legal work until green. Kill the oldest debt and fix the reward landscape.
+2. **Build `scripts/mutation/` and run the seeded-defect study across the four paths.** Produce the first defects-caught-per-path table. It answers Q3, arms Q2, and punctures (or confirms) the "N lowerings = verification" belief in one number.
+3. **Freeze all new lowering paths and new boards; start the lock-in demodulator** — golden model + RTL, graded in `vsim`, no board required — so it's ready the day the PolarFire lands. Advance the BIA chain without adding sprawl.
+
+---
+
+*Final note, panelist to project:* you have spent two rounds learning to stop training random components and start verifying real ones. The lesson Round 3 is handing you is the same lesson one level up: **stop grading your own artifacts against each other and calling it independence.** Inject defects, recover known phasors, and let a measurement — not a green check — tell you what's true.
