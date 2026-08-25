@@ -1,0 +1,33 @@
+sinc3 on MPFS095T-1FCSG325E (PolarFire SoC, FCSG325, speed -1, EXT, 1.0 V)
+OSR=64 -> W=19-bit datapath, 3 integrators + 3 combs, 16-bit output
+
+--- 100 MHz target ----------------------------------------------
+  resources (post-compile, place & route):
+      4LUT              241 / 93516   (0.26%)
+      DFF               137 / 93516   (0.15%)
+      User I/O           21 / 80      (26.25%)
+      uSRAM               0 / 876     (0.00%)
+      LSRAM               0 / 308     (0.00%)
+      Math                0 / 292     (0.00%)
+      H-Chip Global       1 / 48      (2.08%)
+      PLL                 0 / 8       (0.00%)
+  Synplify Pro estimate : 201.5 MHz (slack +5.038 ns vs 100 MHz)
+  SmartTime post-layout : slack +4.803 ns  [MET]  worst corner slow_lv_ht
+      min period 5.197 ns  ->  Fmax 192.4 MHz
+      critical path: c2_d1[0]:CLK  ->  DOUT_Z[5]:EN
+
+--- 200 MHz target ----------------------------------------------
+  resources (post-compile, place & route):
+      4LUT              243 / 93516   (0.26%)
+      DFF               137 / 93516   (0.15%)
+      User I/O           21 / 80      (26.25%)
+      uSRAM               0 / 876     (0.00%)
+      LSRAM               0 / 308     (0.00%)
+      Math                0 / 292     (0.00%)
+      H-Chip Global       1 / 48      (2.08%)
+      PLL                 0 / 8       (0.00%)
+  Synplify Pro estimate : 198.8 MHz (slack -0.031 ns vs 200 MHz)
+  SmartTime post-layout : slack -0.466 ns  [VIOLATED]  worst corner slow_lv_ht
+      min period 5.466 ns  ->  Fmax 182.9 MHz
+      critical path: c1_d1[0]:CLK  ->  DOUT_Z[15]:EN
+

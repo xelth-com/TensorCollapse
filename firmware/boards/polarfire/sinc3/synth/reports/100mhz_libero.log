@@ -1,0 +1,92 @@
+Console Mode = ### sinc3: target 100 MHz (period 10.000 ns)
+Info: This version of Libero supports only the enhanced constraint flow.
+The sinc3 project was created.
+Reading file 'C:\Users\Dmytro\TensorCollapse\firmware\boards\polarfire\sinc3\synth\work_100mhz\hdl\sinc3.v'.
+Software Version: 2026.1.0.17
+### running SYNTHESIZE
+INFO: The option "Abort flow if errors are found in SDC" is turned ON in Project Settings> Design flow page. The Synthesis tool will fail if errors are found in associated SDC files. Please uncheck the option to ignore the errors and continue running the tool
+
+Info: Active implementation is 'synthesis'
+Starting Synplify Pro ME...
+
+===============================================================================.
+
+Info: Global design data: 
+      Total globals:                       1 
+      Globals that cannot be demoted:      0 
+      Globals considered for demotion:     1 
+
+
+Info: List of globals considered for demotion: 
+    CLK    ASYN   DATA   Instance Name 
+    ---    ----   ----   ------------- 
+    137    0      0      'CLK_cZ' 
+
+Info: Demotion information: 
+Info: [127205381]:  CMPPF_302: Added 0 row global instances.
+Info: [127205382]:  CMPPF_303: Deleted 0 global instances.
+
+===============================================================================.
+
+Synthesis completed.
+### SYNTHESIZE OK
+### running PLACEROUTE
+INFO: Reading User SDC file C:\Users\Dmytro\TensorCollapse\firmware\boards\polarfire\sinc3\synth\work_100mhz\constraint\sinc3_100mhz.sdc.
+INFO: The option "Abort flow if errors are found in SDC" is turned ON in Project Settings> Design flow page. The Place & Route tool will fail if errors are found in associated SDC files. Please uncheck the option to ignore the errors and continue running the tool.
+
+No errors or warnings found.
+INFO: The option "Abort flow if errors are found in PDC" is turned ON in Project Settings> Design flow page. The Place & Route tool will fail if errors are found in associated PDC files. Please uncheck the option to ignore the errors and continue running the tool
+TBBmalloc: skip allocation functions replacement in ucrtbase.dll: unknown prologue for function _msize
+***** Place and Route Configurations *****
+Timing-driven            : ON
+Power-driven             : OFF
+I/O Register Combining   : OFF
+Global Pins Demotion     : ON
+Driver Replication       : OFF
+High-effort              : ON
+Repair min-delay         : ON
+Incremental              : OFF
+Inter-clock optimization : ON
+
+INFO: No User PDC file(s) was specified.
+
+ Running Timing based Global Demotion. 
+        Demoted 0 global pins.
+
+ Timing based Global Demotion completed successfully. 
+
+Running the I/O Bank and Globals Assigner.
+Info:  Globals Assigner found no global involed in the problem.
+Info:  I/O Bank and Globals Assigner identified 0 fixed I/O macros, 21 unfixed I/O macros
+
+I/O Bank and Globals Assigner completed successfully.
+Total time spent in I/O Bank and Globals Assigner: 3 seconds
+TBBmalloc: skip allocation functions replacement in ucrtbase.dll: unknown prologue for function _msize
+
+Placer V5.0 - 2026.1.0 
+Design: sinc3                           Started: Tue Aug 25 08:36:11 2026
+
+Initializing High-Effort Timing-Driven Placement ...
+Clustering ...
+Placing ...
+Improving placement ...
+End of placement.
+
+Placer Runtime Summary   :
+Clustering (1 pass)      : 0 seconds
+Placement                : 7 seconds
+Improvement              : 5 seconds
+
+Placer completed successfully.
+
+Design: sinc3                           
+Finished: Tue Aug 25 08:37:23 2026
+Total CPU Time:     00:01:08            Total Elapsed Time: 00:01:12
+Total Memory Usage: 1012.9 Mbytes
+                        o - o - o - o - o - o
+
+TBBmalloc: skip allocation functions replacement in ucrtbase.dll: unknown prologue for function _msize
+TBBmalloc: skip allocation functions replacement in ucrtbase.dll: unknown prologue for function _msize
+
+Router 
+Design: C:\Users\Dmytro\TensorCollapse\firmware\boards\polarfire\sinc3\synth\work_100mh

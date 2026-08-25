@@ -1,0 +1,1799 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no" ?>
+<?xml-stylesheet href="rptstyle.xsl" type="text/xsl" ?>
+<doc>
+<title>Timing Multi Corner Report Max Delay Analysis
+</title>
+<text>SmartTime Version 2026.1.0.17</text>
+<text>Microchip Technology Inc. - Microchip Libero Software Release 2026.1 (Version 2026.1.0.17)</text>
+<text>Date: Tue Aug 25 09:00:05 2026
+</text>
+<table>
+<header>
+</header>
+<row>
+ <cell>Design</cell>
+ <cell>sinc3</cell>
+</row>
+<row>
+ <cell>Family</cell>
+ <cell>PolarFireSoC</cell>
+</row>
+<row>
+ <cell>Die</cell>
+ <cell>MPFS095T</cell>
+</row>
+<row>
+ <cell>Package</cell>
+ <cell>FCSG325</cell>
+</row>
+<row>
+ <cell>Temperature Range</cell>
+ <cell>0 - 100 C</cell>
+</row>
+<row>
+ <cell>Voltage Range</cell>
+ <cell>0.97 - 1.03 V</cell>
+</row>
+<row>
+ <cell>Speed Grade</cell>
+ <cell>-1</cell>
+</row>
+<row>
+ <cell>Design State</cell>
+ <cell>Post-Layout</cell>
+</row>
+<row>
+ <cell>Data source</cell>
+ <cell>Production</cell>
+</row>
+<row>
+ <cell>Multi Corner Report Operating Conditions</cell>
+ <cell>slow_lv_lt,fast_hv_lt,slow_lv_ht</cell>
+</row>
+</table>
+<text></text>
+<section>
+<name>Summary</name>
+<table>
+<header>
+ <cell>Clock Domain</cell>
+ <cell>Required Period (ns)</cell>
+ <cell>Required Frequency (MHz)</cell>
+ <cell>Worst Slack (ns)</cell>
+ <cell>Operating Conditions</cell>
+</header>
+<row>
+ <cell>CLK</cell>
+ <cell>10.000</cell>
+ <cell>100.000</cell>
+ <cell>3.109</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+</table>
+<text></text>
+<table>
+<header>
+ <cell></cell>
+ <cell>Worst Slack (ns)</cell>
+ <cell>Operating Conditions</cell>
+</header>
+<row>
+ <cell>Input to Output</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+</table>
+</section>
+<section>
+<name>Clock Domain CLK</name>
+<text></text>
+<section>
+<name>SET Register to Register</name>
+<table>
+<header>
+ <cell/>
+ <cell>From</cell>
+ <cell>To</cell>
+ <cell>Delay (ns)</cell>
+ <cell>Slack (ns)</cell>
+ <cell>Arrival (ns)</cell>
+ <cell>Required (ns)</cell>
+ <cell>Setup (ns)</cell>
+ <cell>Minimum Period (ns)</cell>
+ <cell>Operating Conditions</cell>
+</header>
+<row>
+ <cell>Path 1</cell>
+ <cell>c2_d1[0]:CLK</cell>
+ <cell>DOUT_Z[5]:EN</cell>
+ <cell>4.973</cell>
+ <cell>4.803</cell>
+ <cell>8.069</cell>
+ <cell>12.872</cell>
+ <cell>0.128</cell>
+ <cell>5.197</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+<row>
+ <cell>Path 2</cell>
+ <cell>c2_d1[1]:CLK</cell>
+ <cell>DOUT_Z[5]:EN</cell>
+ <cell>4.960</cell>
+ <cell>4.816</cell>
+ <cell>8.056</cell>
+ <cell>12.872</cell>
+ <cell>0.128</cell>
+ <cell>5.184</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+<row>
+ <cell>Path 3</cell>
+ <cell>c2_d1[0]:CLK</cell>
+ <cell>DOUT_Z[5]:D</cell>
+ <cell>5.074</cell>
+ <cell>4.830</cell>
+ <cell>8.170</cell>
+ <cell>13.000</cell>
+ <cell>0.000</cell>
+ <cell>5.170</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+<row>
+ <cell>Path 4</cell>
+ <cell>c2_d1[1]:CLK</cell>
+ <cell>DOUT_Z[5]:D</cell>
+ <cell>5.061</cell>
+ <cell>4.843</cell>
+ <cell>8.157</cell>
+ <cell>13.000</cell>
+ <cell>0.000</cell>
+ <cell>5.157</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+<row>
+ <cell>Path 5</cell>
+ <cell>c2_d1[2]:CLK</cell>
+ <cell>DOUT_Z[5]:EN</cell>
+ <cell>4.890</cell>
+ <cell>4.886</cell>
+ <cell>7.986</cell>
+ <cell>12.872</cell>
+ <cell>0.128</cell>
+ <cell>5.114</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+</table>
+<text></text>
+<section><name>Expanded Path 1</name></section>
+<table>
+<header>
+ <cell>Pin Name</cell>
+ <cell>Type</cell>
+ <cell>Net Name</cell>
+ <cell>Cell Name</cell>
+ <cell>Op</cell>
+ <cell>Delay (ns)</cell>
+ <cell>Total (ns)</cell>
+ <cell>Fanout</cell>
+ <cell>Edge</cell>
+</header>
+<row>
+ <cell>From: c2_d1[0]:CLK</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>To: DOUT_Z[5]:EN</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>data required time</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>12.872</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>data arrival time</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>-</cell>
+ <cell></cell>
+ <cell>8.069</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>slack</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>4.803</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+</row>
+<row>
+ <cell>Data arrival time calculation</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>CLK</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>0.000</cell>
+ <cell>0.000</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>CLK</cell>
+ <cell>Clock source</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>0.000</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_ibuf/U_IOPAD:PAD</cell>
+ <cell>net</cell>
+ <cell>CLK</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>0.000</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_ibuf/U_IOPAD:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:IOPAD_IN</cell>
+ <cell>+</cell>
+ <cell>1.322</cell>
+ <cell>1.322</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_IOBA:A</cell>
+ <cell>net</cell>
+ <cell>CLK_ibuf/YIN</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.292</cell>
+ <cell>1.614</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_IOBA:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:ICB_CLKINT</cell>
+ <cell>+</cell>
+ <cell>0.225</cell>
+ <cell>1.839</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ:A</cell>
+ <cell>net</cell>
+ <cell>CLK_ibuf_Z</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.144</cell>
+ <cell>1.983</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:GB</cell>
+ <cell>+</cell>
+ <cell>0.163</cell>
+ <cell>2.146</cell>
+ <cell>2</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_RGB1:A</cell>
+ <cell>net</cell>
+ <cell>CLK_cZ/U0_Y</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.411</cell>
+ <cell>2.557</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_RGB1:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:RGB</cell>
+ <cell>+</cell>
+ <cell>0.058</cell>
+ <cell>2.615</cell>
+ <cell>128</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>c2_d1[0]:CLK</cell>
+ <cell>net</cell>
+ <cell>NN_1</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.481</cell>
+ <cell>3.096</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>c2_d1[0]:Q</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:SLE</cell>
+ <cell>+</cell>
+ <cell>0.201</cell>
+ <cell>3.297</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_0_cry_0_RNO:A</cell>
+ <cell>net</cell>
+ <cell>c2_d1_Z[0]</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.227</cell>
+ <cell>3.524</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_0_cry_0_RNO:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:CFG1</cell>
+ <cell>+</cell>
+ <cell>0.073</cell>
+ <cell>3.597</cell>
+ <cell>1</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_0_cry_0:A</cell>
+ <cell>net</cell>
+ <cell>c2_d1_i[0]</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.279</cell>
+ <cell>3.876</cell>
+ <cell></cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_0_cry_0:P</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:ARI1_CC</cell>
+ <cell>+</cell>
+ <cell>0.052</cell>
+ <cell>3.928</cell>
+ <cell>1</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_0_cry_0_CC_0:P[0]</cell>
+ <cell>net</cell>
+ <cell>NET_CC_CONFIG304</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.014</cell>
+ <cell>3.942</cell>
+ <cell></cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_0_cry_0_CC_0:CC[3]</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:CC_CONFIG</cell>
+ <cell>+</cell>
+ <cell>0.304</cell>
+ <cell>4.246</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_0_cry_3:CC</cell>
+ <cell>net</cell>
+ <cell>NET_CC_CONFIG319</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>4.246</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_0_cry_3:S</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:ARI1_CC</cell>
+ <cell>+</cell>
+ <cell>0.063</cell>
+ <cell>4.309</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_cry_2:A</cell>
+ <cell>net</cell>
+ <cell>un1_c2_d1_1_8_0[3]</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.504</cell>
+ <cell>4.813</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_cry_2:P</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:ARI1_CC</cell>
+ <cell>+</cell>
+ <cell>0.051</cell>
+ <cell>4.864</cell>
+ <cell>1</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_cry_0_CC_0:P[3]</cell>
+ <cell>net</cell>
+ <cell>NET_CC_CONFIG617</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.015</cell>
+ <cell>4.879</cell>
+ <cell></cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_cry_0_CC_0:CC[11]</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:CC_CONFIG</cell>
+ <cell>+</cell>
+ <cell>0.364</cell>
+ <cell>5.243</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_cry_10:CC</cell>
+ <cell>net</cell>
+ <cell>NET_CC_CONFIG652</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>5.243</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_cry_10:S</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:ARI1_CC</cell>
+ <cell>+</cell>
+ <cell>0.063</cell>
+ <cell>5.306</cell>
+ <cell>2</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_cry_10_RNII1G2EU:C</cell>
+ <cell>net</cell>
+ <cell>un1_c2_d1_1_8_Z[11]</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.384</cell>
+ <cell>5.690</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_cry_10_RNII1G2EU:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:ARI1_CC</cell>
+ <cell>+</cell>
+ <cell>0.090</cell>
+ <cell>5.780</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_cry_11_RNIEG1P5T1:A</cell>
+ <cell>net</cell>
+ <cell>un1_c2_d1_1_8_cry_10_RNII1G2EU_Y</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.065</cell>
+ <cell>5.845</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_cry_11_RNIEG1P5T1:P</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:ARI1_CC</cell>
+ <cell>+</cell>
+ <cell>0.051</cell>
+ <cell>5.896</cell>
+ <cell>1</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_0_cry_0_RNI1BMD5_CC_2:P[1]</cell>
+ <cell>net</cell>
+ <cell>NET_CC_CONFIG251</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.016</cell>
+ <cell>5.912</cell>
+ <cell></cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_0_cry_0_RNI1BMD5_CC_2:CO</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:CC_CONFIG</cell>
+ <cell>+</cell>
+ <cell>0.381</cell>
+ <cell>6.293</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_0_cry_0_RNI1BMD5_CC_3:CI</cell>
+ <cell>net</cell>
+ <cell>CI_TO_CO154</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.012</cell>
+ <cell>6.305</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>un1_c2_d1_1_8_0_cry_0_RNI1BMD5_CC_3:CC[1]</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:CC_CONFIG</cell>
+ <cell>+</cell>
+ <cell>0.101</cell>
+ <cell>6.406</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_0_sqmuxa_0_a3_RNO:CC</cell>
+ <cell>net</cell>
+ <cell>NET_CC_CONFIG302</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>6.406</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_0_sqmuxa_0_a3_RNO:S</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:ARI1_CC</cell>
+ <cell>+</cell>
+ <cell>0.063</cell>
+ <cell>6.469</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_0_sqmuxa_0_a3:A</cell>
+ <cell>net</cell>
+ <cell>DOUT_0_sqmuxa_0_a3_RNO_S</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.240</cell>
+ <cell>6.709</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_0_sqmuxa_0_a3:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:CFG2</cell>
+ <cell>+</cell>
+ <cell>0.053</cell>
+ <cell>6.762</cell>
+ <cell>17</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_0_sqmuxa_0_a3_RNIM6IC8:A</cell>
+ <cell>net</cell>
+ <cell>DOUT_0_sqmuxa</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.081</cell>
+ <cell>6.843</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_0_sqmuxa_0_a3_RNIM6IC8:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:CFG2</cell>
+ <cell>+</cell>
+ <cell>0.053</cell>
+ <cell>6.896</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_0_sqmuxa_0_a3_RNIDPEDR1:A</cell>
+ <cell>net</cell>
+ <cell>DOUT_0_sqmuxa_0_a3_RNIM6IC8_Z</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.112</cell>
+ <cell>7.008</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_0_sqmuxa_0_a3_RNIDPEDR1:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:CFG2</cell>
+ <cell>+</cell>
+ <cell>0.053</cell>
+ <cell>7.061</cell>
+ <cell>16</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_Z[5]:EN</cell>
+ <cell>net</cell>
+ <cell>DOUT_0_sqmuxa_0_a3_RNIDPEDR1_Z</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>1.008</cell>
+ <cell>8.069</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>data arrival time</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>8.069</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+</row>
+<row>
+ <cell>Data required time calculation</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>CLK</cell>
+ <cell>Clock Constraint</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>10.000</cell>
+ <cell>10.000</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>CLK</cell>
+ <cell>Clock source</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>10.000</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_ibuf/U_IOPAD:PAD</cell>
+ <cell>net</cell>
+ <cell>CLK</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>10.000</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_ibuf/U_IOPAD:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:IOPAD_IN</cell>
+ <cell>+</cell>
+ <cell>1.145</cell>
+ <cell>11.145</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_IOBA:A</cell>
+ <cell>net</cell>
+ <cell>CLK_ibuf/YIN</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.266</cell>
+ <cell>11.411</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_IOBA:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:ICB_CLKINT</cell>
+ <cell>+</cell>
+ <cell>0.195</cell>
+ <cell>11.606</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ:A</cell>
+ <cell>net</cell>
+ <cell>CLK_ibuf_Z</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.131</cell>
+ <cell>11.737</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:GB</cell>
+ <cell>+</cell>
+ <cell>0.149</cell>
+ <cell>11.886</cell>
+ <cell>2</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_RGB1_RGB0:A</cell>
+ <cell>net</cell>
+ <cell>CLK_cZ/U0_Y</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.373</cell>
+ <cell>12.259</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_RGB1_RGB0:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:RGB</cell>
+ <cell>+</cell>
+ <cell>0.052</cell>
+ <cell>12.311</cell>
+ <cell>9</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>DOUT_Z[5]:CLK</cell>
+ <cell>net</cell>
+ <cell>CLK_cZ/U0_RGB1_RGB0_rgb_net_1</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.425</cell>
+ <cell>12.736</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>clock reconvergence pessimism</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.264</cell>
+ <cell>13.000</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>DOUT_Z[5]:EN</cell>
+ <cell>Library setup time</cell>
+ <cell></cell>
+ <cell>ADLIB:SLE</cell>
+ <cell>-</cell>
+ <cell>0.128</cell>
+ <cell>12.872</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>data required time</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>12.872</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+</row>
+<row>
+ <cell>Operating Conditions</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+</table>
+</section>
+<section>
+<name>SET External Setup</name>
+<table>
+<header>
+ <cell/>
+ <cell>From</cell>
+ <cell>To</cell>
+ <cell>Delay (ns)</cell>
+ <cell>Slack (ns)</cell>
+ <cell>Arrival (ns)</cell>
+ <cell>Required (ns)</cell>
+ <cell>Setup (ns)</cell>
+ <cell>External Setup (ns)</cell>
+ <cell>Operating Conditions</cell>
+</header>
+<row>
+ <cell>Path 1</cell>
+ <cell>RST_N</cell>
+ <cell>DOUT_Z[5]:EN</cell>
+ <cell>5.441</cell>
+ <cell>7.067</cell>
+ <cell>5.541</cell>
+ <cell>12.608</cell>
+ <cell>0.128</cell>
+ <cell>2.833</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+<row>
+ <cell>Path 2</cell>
+ <cell>RST_N</cell>
+ <cell>DOUT_Z[9]:EN</cell>
+ <cell>5.281</cell>
+ <cell>7.197</cell>
+ <cell>5.381</cell>
+ <cell>12.578</cell>
+ <cell>0.128</cell>
+ <cell>2.703</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+<row>
+ <cell>Path 3</cell>
+ <cell>RST_N</cell>
+ <cell>DOUT_Z[12]:EN</cell>
+ <cell>5.281</cell>
+ <cell>7.197</cell>
+ <cell>5.381</cell>
+ <cell>12.578</cell>
+ <cell>0.128</cell>
+ <cell>2.703</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+<row>
+ <cell>Path 4</cell>
+ <cell>RST_N</cell>
+ <cell>i1[2]:EN</cell>
+ <cell>5.221</cell>
+ <cell>7.298</cell>
+ <cell>5.321</cell>
+ <cell>12.619</cell>
+ <cell>0.128</cell>
+ <cell>2.602</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+<row>
+ <cell>Path 5</cell>
+ <cell>RST_N</cell>
+ <cell>i1[10]:EN</cell>
+ <cell>5.221</cell>
+ <cell>7.298</cell>
+ <cell>5.321</cell>
+ <cell>12.619</cell>
+ <cell>0.128</cell>
+ <cell>2.602</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+</table>
+<text></text>
+<section><name>Expanded Path 1</name></section>
+<table>
+<header>
+ <cell>Pin Name</cell>
+ <cell>Type</cell>
+ <cell>Net Name</cell>
+ <cell>Cell Name</cell>
+ <cell>Op</cell>
+ <cell>Delay (ns)</cell>
+ <cell>Total (ns)</cell>
+ <cell>Fanout</cell>
+ <cell>Edge</cell>
+</header>
+<row>
+ <cell>From: RST_N</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>To: DOUT_Z[5]:EN</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>data required time</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>12.608</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>data arrival time</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>-</cell>
+ <cell></cell>
+ <cell>5.541</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>slack</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>7.067</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+</row>
+<row>
+ <cell>Data arrival time calculation</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>CLK</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>0.000</cell>
+ <cell>0.000</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>RST_N</cell>
+ <cell>Input Delay Constraint</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.100</cell>
+ <cell>0.100</cell>
+ <cell></cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>RST_N_ibuf/U_IOPAD:PAD</cell>
+ <cell>net</cell>
+ <cell>RST_N</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>0.100</cell>
+ <cell></cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>RST_N_ibuf/U_IOPAD:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:IOPAD_IN</cell>
+ <cell>+</cell>
+ <cell>0.752</cell>
+ <cell>0.852</cell>
+ <cell>1</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>RST_N_ibuf/U_IOIN:YIN</cell>
+ <cell>net</cell>
+ <cell>RST_N_ibuf/YIN</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>0.852</cell>
+ <cell></cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>RST_N_ibuf/U_IOIN:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:IOIN_IB_E</cell>
+ <cell>+</cell>
+ <cell>2.151</cell>
+ <cell>3.003</cell>
+ <cell>141</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>RST_N_ibuf_RNINIS0J1:B</cell>
+ <cell>net</cell>
+ <cell>N_460_i</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.849</cell>
+ <cell>3.852</cell>
+ <cell></cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>RST_N_ibuf_RNINIS0J1:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:CFG2</cell>
+ <cell>+</cell>
+ <cell>0.091</cell>
+ <cell>3.943</cell>
+ <cell>58</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_0_sqmuxa_0_a3_RNIDPEDR1:B</cell>
+ <cell>net</cell>
+ <cell>decimate_or</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.500</cell>
+ <cell>4.443</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_0_sqmuxa_0_a3_RNIDPEDR1:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:CFG2</cell>
+ <cell>+</cell>
+ <cell>0.090</cell>
+ <cell>4.533</cell>
+ <cell>16</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_Z[5]:EN</cell>
+ <cell>net</cell>
+ <cell>DOUT_0_sqmuxa_0_a3_RNIDPEDR1_Z</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>1.008</cell>
+ <cell>5.541</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>data arrival time</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>5.541</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+</row>
+<row>
+ <cell>Data required time calculation</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>CLK</cell>
+ <cell>Clock Constraint</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>10.000</cell>
+ <cell>10.000</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>CLK</cell>
+ <cell>Clock source</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>10.000</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_ibuf/U_IOPAD:PAD</cell>
+ <cell>net</cell>
+ <cell>CLK</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>10.000</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_ibuf/U_IOPAD:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:IOPAD_IN</cell>
+ <cell>+</cell>
+ <cell>1.145</cell>
+ <cell>11.145</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_IOBA:A</cell>
+ <cell>net</cell>
+ <cell>CLK_ibuf/YIN</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.266</cell>
+ <cell>11.411</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_IOBA:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:ICB_CLKINT</cell>
+ <cell>+</cell>
+ <cell>0.195</cell>
+ <cell>11.606</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ:A</cell>
+ <cell>net</cell>
+ <cell>CLK_ibuf_Z</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.131</cell>
+ <cell>11.737</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:GB</cell>
+ <cell>+</cell>
+ <cell>0.149</cell>
+ <cell>11.886</cell>
+ <cell>2</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_RGB1_RGB0:A</cell>
+ <cell>net</cell>
+ <cell>CLK_cZ/U0_Y</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.373</cell>
+ <cell>12.259</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_RGB1_RGB0:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:RGB</cell>
+ <cell>+</cell>
+ <cell>0.052</cell>
+ <cell>12.311</cell>
+ <cell>9</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>DOUT_Z[5]:CLK</cell>
+ <cell>net</cell>
+ <cell>CLK_cZ/U0_RGB1_RGB0_rgb_net_1</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.425</cell>
+ <cell>12.736</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_Z[5]:EN</cell>
+ <cell>Library setup time</cell>
+ <cell></cell>
+ <cell>ADLIB:SLE</cell>
+ <cell>-</cell>
+ <cell>0.128</cell>
+ <cell>12.608</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>data required time</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>12.608</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+</row>
+<row>
+ <cell>Operating Conditions</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+</table>
+</section>
+<section>
+<name>SET Clock to Output</name>
+<table>
+<header>
+ <cell/>
+ <cell>From</cell>
+ <cell>To</cell>
+ <cell>Delay (ns)</cell>
+ <cell>Slack (ns)</cell>
+ <cell>Arrival (ns)</cell>
+ <cell>Required (ns)</cell>
+ <cell>Clock to Out (ns)</cell>
+ <cell>Operating Conditions</cell>
+</header>
+<row>
+ <cell>Path 1</cell>
+ <cell>DOUT_Z[0]:CLK</cell>
+ <cell>DOUT[0]</cell>
+ <cell>3.727</cell>
+ <cell>3.109</cell>
+ <cell>6.791</cell>
+ <cell>9.900</cell>
+ <cell>6.791</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+<row>
+ <cell>Path 2</cell>
+ <cell>DOUT_Z[8]:CLK</cell>
+ <cell>DOUT[8]</cell>
+ <cell>3.710</cell>
+ <cell>3.117</cell>
+ <cell>6.783</cell>
+ <cell>9.900</cell>
+ <cell>6.783</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+<row>
+ <cell>Path 3</cell>
+ <cell>DOUT_Z[7]:CLK</cell>
+ <cell>DOUT[7]</cell>
+ <cell>3.712</cell>
+ <cell>3.122</cell>
+ <cell>6.778</cell>
+ <cell>9.900</cell>
+ <cell>6.778</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+<row>
+ <cell>Path 4</cell>
+ <cell>DOUT_Z[14]:CLK</cell>
+ <cell>DOUT[14]</cell>
+ <cell>3.717</cell>
+ <cell>3.123</cell>
+ <cell>6.777</cell>
+ <cell>9.900</cell>
+ <cell>6.777</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+<row>
+ <cell>Path 5</cell>
+ <cell>DOUT_Z[15]:CLK</cell>
+ <cell>DOUT[15]</cell>
+ <cell>3.707</cell>
+ <cell>3.126</cell>
+ <cell>6.774</cell>
+ <cell>9.900</cell>
+ <cell>6.774</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+</table>
+<text></text>
+<section><name>Expanded Path 1</name></section>
+<table>
+<header>
+ <cell>Pin Name</cell>
+ <cell>Type</cell>
+ <cell>Net Name</cell>
+ <cell>Cell Name</cell>
+ <cell>Op</cell>
+ <cell>Delay (ns)</cell>
+ <cell>Total (ns)</cell>
+ <cell>Fanout</cell>
+ <cell>Edge</cell>
+</header>
+<row>
+ <cell>From: DOUT_Z[0]:CLK</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>To: DOUT[0]</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>data required time</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>9.900</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>data arrival time</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>-</cell>
+ <cell></cell>
+ <cell>6.791</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>slack</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>3.109</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+</row>
+<row>
+ <cell>Data arrival time calculation</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>CLK</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>0.000</cell>
+ <cell>0.000</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>CLK</cell>
+ <cell>Clock source</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>0.000</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_ibuf/U_IOPAD:PAD</cell>
+ <cell>net</cell>
+ <cell>CLK</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>0.000</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_ibuf/U_IOPAD:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:IOPAD_IN</cell>
+ <cell>+</cell>
+ <cell>1.322</cell>
+ <cell>1.322</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_IOBA:A</cell>
+ <cell>net</cell>
+ <cell>CLK_ibuf/YIN</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.292</cell>
+ <cell>1.614</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_IOBA:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:ICB_CLKINT</cell>
+ <cell>+</cell>
+ <cell>0.225</cell>
+ <cell>1.839</cell>
+ <cell>1</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ:A</cell>
+ <cell>net</cell>
+ <cell>CLK_ibuf_Z</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.144</cell>
+ <cell>1.983</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:GB</cell>
+ <cell>+</cell>
+ <cell>0.163</cell>
+ <cell>2.146</cell>
+ <cell>2</cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_RGB1:A</cell>
+ <cell>net</cell>
+ <cell>CLK_cZ/U0_Y</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.411</cell>
+ <cell>2.557</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>CLK_cZ/U0_RGB1:Y</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:RGB</cell>
+ <cell>+</cell>
+ <cell>0.058</cell>
+ <cell>2.615</cell>
+ <cell>128</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>DOUT_Z[0]:CLK</cell>
+ <cell>net</cell>
+ <cell>NN_1</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.449</cell>
+ <cell>3.064</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT_Z[0]:Q</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:SLE</cell>
+ <cell>+</cell>
+ <cell>0.190</cell>
+ <cell>3.254</cell>
+ <cell>1</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>DOUT_obuf[0]/U_IOTRI:D</cell>
+ <cell>net</cell>
+ <cell>DOUT_c[0]</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.553</cell>
+ <cell>3.807</cell>
+ <cell></cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>DOUT_obuf[0]/U_IOTRI:DOUT</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:IOTRI_OB_EB</cell>
+ <cell>+</cell>
+ <cell>0.918</cell>
+ <cell>4.725</cell>
+ <cell>1</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>DOUT_obuf[0]/U_IOPAD:D</cell>
+ <cell>net</cell>
+ <cell>DOUT_obuf[0]/DOUT</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>4.725</cell>
+ <cell></cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>DOUT_obuf[0]/U_IOPAD:PAD</cell>
+ <cell>cell</cell>
+ <cell></cell>
+ <cell>ADLIB:IOPAD_TRI</cell>
+ <cell>+</cell>
+ <cell>2.066</cell>
+ <cell>6.791</cell>
+ <cell>0</cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>DOUT[0]</cell>
+ <cell>net</cell>
+ <cell>DOUT[0]</cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>6.791</cell>
+ <cell></cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>data arrival time</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>6.791</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+</row>
+<row>
+ <cell>Data required time calculation</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>CLK</cell>
+ <cell>Clock Constraint</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>10.000</cell>
+ <cell>10.000</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+ <cell>CLK</cell>
+ <cell>Clock source</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>+</cell>
+ <cell>0.000</cell>
+ <cell>10.000</cell>
+ <cell></cell>
+ <cell>r</cell>
+</row>
+<row>
+ <cell>DOUT[0]</cell>
+ <cell>Output Delay Constraint</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>-</cell>
+ <cell>0.100</cell>
+ <cell>9.900</cell>
+ <cell></cell>
+ <cell>f</cell>
+</row>
+<row>
+ <cell>data required time</cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell></cell>
+ <cell>9.900</cell>
+ <cell></cell>
+ <cell></cell>
+</row>
+<row>
+</row>
+<row>
+ <cell>Operating Conditions</cell>
+ <cell>slow_lv_ht</cell>
+</row>
+</table>
+</section>
+<section>
+<name>SET Register to Asynchronous</name>
+<text>No Path</text>
+</section>
+<section>
+<name>SET External Recovery</name>
+<text>No Path</text>
+</section>
+<section>
+<name>SET Asynchronous to Register</name>
+<text>No Path</text>
+</section>
+</section>
+<section>
+<name>Path Set Pin to Pin</name>
+<section>
+<name>SET Input to Output</name>
+<text>No Path</text>
+</section>
+</section>
+<section>
+<name>Path Set User Sets</name>
+</section>
+</doc>

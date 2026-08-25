@@ -1,0 +1,166 @@
+# NOTES — first-run friction log
+
+Libero SoC 2026.1 + node-locked license, first ever use on this machine
+(Windows 11, `C:\Microchip\Libero_SoC_2026.1\`). Everything below was hit and
+fixed during the initial bring-up of `firmware/boards/polarfire/sinc3`. This
+file is a deliverable: it is the license/toolchain smoke-test report.
+
+---
+
+## 1. License: which variable does which tool read?
+
+The license is `C:\Users\Dmytro\flexlm\License.dat`, node-locked **UNCOUNTED**
+(`HOSTID=DISK_SERIAL_NUM=ec1fa5a1`, `TS_OK`). Relevant INCREMENT lines:
+
+| vendor daemon | features |
+|---|---|
+| `actlmgrd`  | `ACTEL_BASESOC`, `ACTEL_CC_BASEIP`, `SmartHLS`, `SmartHLS_SOC` |
+| `snpslmd` / `synplctyd` | `synplifypro_actel`, `synplify_actel`, `identifyinstrumentor_*`, `synphony*` |
+| `mgcld` | `actelmsimvlog`, `actelmsimvhdl`, `microsemimsim`, `Microchipqsim`, `Microchipqsimpro` |
+
+**Finding: no license daemon is needed.** `lmgrd` / `actlmgrd` / `saltd` were
+never started, and the entire flow — Libero, Synplify Pro, ModelSim Pro,
+QuestaSim Pro, SmartTime — checked out from the plain file. Uncounted
+node-locked behaves as expected.
+
+### 1.1 QuestaSim 2025.3 ignores `LM_LICENSE_FILE` — needs `SALT_LICENSE_SERVER`
+
+**Symptom** (`vlog` succeeded, `vsim` did not):
+
+```
+Unable to checkout a license. Make sure your license file environment variable
+(SALT_LICENSE_SERVER) is set correctly and then run 'lmutil lmdiag' ...
+** Error: Invalid license environment. Application closing.
+```
+
+`LM_LICENSE_FILE`, `SNPSLMD_LICENSE_FILE` and `MGLS_LICENSE_FILE` were all
+already pointing at the file. The QuestaSim Pro Microchip Edition shipped in
+Libero 2026.1 is **Siemens 2025.3**, which moved to SALT licensing.
+
+**Fix** — set one more variable to the same file:
+
+```sh
+export SALT_LICENSE_SERVER="C:\Users\Dmytro\flexlm\License.dat"
+```
+
+Note that `vlog.exe` never checks out a license, so a compile-only smoke test
+will falsely look healthy. Test with `vsim`.
+
+Recorded in `run_sim.sh` / `run_sim.bat` / `synth/run_synth.sh`, which set
+`LM_LICENSE_FILE`, `SNPSLMD_LICENSE_FILE`, `MGLS_LICENSE_FILE` **and**
+`SALT_LICENSE_SERVER` to the same path. Belt and braces, one line each.
+
+### 1.2 ModelSim Pro fallback also works
+
+Not needed, but verified as a fallback: the same regression passes under
+`Libero_SoC/ModelSim_Pro/win32acoem` (`--sim modelsim`). It is a 32-bit binary
+(`win32acoem`), which is why the path differs from Questa's `win64`.
+
+### 1.3 Synplify Pro and Libero P&R: no friction
+
+`synplifypro_actel` and `ACTEL_BASESOC` checked out from `LM_LICENSE_FILE` /
+`SNPSLMD_LICENSE_FILE` on the first attempt. No WAN-disable or timestamp
+complaints. MPFS095T is covered by the base license — no separate device
+entitlement was needed.
+
+---
+
+## 2. Libero headless TCL friction
+
+### 2.1 `new_project` refuses a location that already exists
+
+```
+Error:  The 'C:/.../synth/work_100mhz' directory exists already.
+Error:  The command 'new_project' failed.
+```
+
+`-location` must **not** exist. A `file mkdir $proj_dir` before `new_project`
+is fatal. Fix: `file delete -force $proj_dir` and let `new_project` create it.
+
+### 2.2 …which means the SDC cannot live in the project directory
+
+The obvious layout (generate `work_100mhz/sinc3_100mhz.sdc`, then
+`new_project -location work_100mhz`) is impossible: writing the SDC creates the
+directory, and 2.1 then kills `new_project`. Second error seen:
+
+```
+Error: couldn't open ".../work_100mhz/sinc3_100mhz.sdc": no such file or directory
+```
+
+Fix: generate the SDC into a sibling `synth/sdc/` directory and let
+`import_files -sdc` copy it into `work_<f>mhz/constraint/`. `organize_tool_files`
+must then reference the **imported** copy (`$proj_dir/constraint/<name>.sdc`),
+not the original.
+
+### 2.3 `libero.exe` always exits 0
+
+Even on `Error: The Execute Script command failed.` the process exit status is
+0. Headless scripts cannot use `$?`. Fix: the TCL prints a
+`### DONE freq=<f> synth=OK pnr=OK|FAIL` marker as its last line and
+`run_synth.sh` greps for it.
+
+### 2.4 `report -type {timing}` is unreliable headless
+
+`report -type {timing} -format {TEXT} ...` and `report -type {status} ...`
+silently produced nothing (they are `catch`-wrapped, so the flow continued but
+`synth/reports/` stayed empty). Rather than fight it, `build_sinc3.tcl` copies
+the artifacts the tools write on their own:
+
+| copied from | to |
+|---|---|
+| `designer/sinc3/sinc3_compile_netlist_resources.rpt` | `reports/<f>mhz_resources.rpt` |
+| `designer/sinc3/sinc3_max_timing_multi_corner.xml`   | `reports/<f>mhz_timing_max.xml` |
+| `synthesis/sinc3.srr`                                | `reports/<f>mhz_synplify.srr` |
+
+`synth/parse_reports.py` then extracts LUT/DFF/MACC and worst-case
+register-to-register slack / Fmax into `reports/summary.txt`.
+
+Related: the per-corner reports `sinc3_max_timing_slow_lv_ht.xml` etc. contain
+only *"This report was not generated — configure the Verify Timing tool"*. The
+**multi-corner** report (`sinc3_max_timing_multi_corner.xml`) is generated by
+default and is the one with real numbers, so that is what the parser reads.
+
+### 2.5 Unconstrained I/O is fine
+
+`INFO: No User PDC file(s) was specified.` — the placer assigned all 21 unfixed
+I/O macros itself. No PDC is needed for a resource/timing characterisation run.
+A real integration would either pin these out or (more likely) instantiate
+`sinc3` as an internal block with no I/O at all, which removes the ~1.3 ns
+`IOPAD_IN` + global-buffer insertion delay currently on the clock path.
+
+---
+
+## 3. Verilog / simulator friction
+
+### 3.1 Zero-width replication
+
+`{{(SW-W){1'b0}}, c3}` is illegal when `SW == W` (which is exactly the OSR=64
+case). Replaced with plain implicit zero-extension:
+
+```verilog
+wire [SW-1:0] c3_ext = c3;   // SW >= W, unsigned, zero-extends
+```
+
+Caught by inspection before the first `vlog` run; noted because it is the usual
+trap in width-parameterised Verilog-2001.
+
+### 3.2 Coherent sampling in the golden model's droop/SNR self-test
+
+Not a toolchain issue but the one real bug found during bring-up, and worth
+recording because it initially looked like the *decimator* was wrong.
+
+The first droop check dropped `skip` output samples to clear the CIC transient
+and then did a single-bin DFT at bin `cycles`. Dropping samples changes the
+record length (512 → 507), so the tone was no longer on an integer bin:
+scalloping loss made the measured amplitude read 25 % low at high frequencies
+and the model "failed" its own analytic sinc³ prediction. The same leakage
+capped the measured SNR at 55 dB.
+
+Fix: generate the stimulus so the tone has an integer number of periods in the
+**post-transient analysis window** (`gen_sine(..., period_n=NA*OSR)`), then a
+rectangular-window single-bin DFT is exact. Measured droop now matches the
+analytic `|sin(pi f R)/(R sin(pi f))|^3` to <1.3e-4 relative, and SNR reads
+67–76 dB, which is the expected range for a 2nd-order modulator at OSR=64.
+
+Moral, and it is the same one as paths B/C/D: when the oracle disagrees with
+the implementation, suspect the measurement before the DUT.
