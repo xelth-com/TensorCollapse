@@ -4,7 +4,7 @@ TensorCollapse Observer Bring-Up (Consilium R4, week-1 falsifier).
 
 One command: build (optional) -> flash -> measure -> verdict.
 
-The observer firmware (firmware/observer_main.rs) drives GPIO4 with a known
+The self-test firmware (firmware/boards/observer/selftest_main.rs) drives GPIO4 with a known
 500 ms / 50% square wave and simultaneously measures it on GPIO5. WIRING:
 a physical jumper GPIO4 -> GPIO5 must be in place, otherwise the board prints
 TC_EXPECT but no TCOBS lines (the script detects and reports exactly that).
@@ -19,6 +19,9 @@ Usage:
   python scripts/bring_up_observer.py --port COM6 --build         # cargo build first
   python scripts/bring_up_observer.py --selftest                  # no hardware
 
+This is the SINGLE-BOARD falsifier. The two-board loop it unlocked lives in
+scripts/run_observer_loop.py; both share the builder in scripts/observer_fw.py.
+
 Env: TC_ESPTOOL_BIN (default 'esptool'), TC_ESPTOOL_CHIP (default 'esp32c5'),
      TC_OBS_BUILD_DIR (default <repo>/../tc-observer-build).
 """
@@ -27,20 +30,18 @@ import argparse
 import json
 import os
 import statistics
-import subprocess
 import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import observer_fw
+import probe_fleet
 from observer_host import parse_tcobs_line
 
-REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BUILD_DIR = os.environ.get(
-    "TC_OBS_BUILD_DIR", os.path.join(os.path.dirname(REPO_ROOT), "tc-observer-build")
-)
-ELF_REL = os.path.join("target", "riscv32imac-unknown-none-elf", "release", "esp32c5-seed-testbed")
-BIN_NAME = "observer_firmware.bin"
+REPO_ROOT = observer_fw.REPO_ROOT
+BUILD_DIR = observer_fw.BUILD_DIR
+VARIANT = "selftest"
 
 
 def parse_tc_expect_line(line):
@@ -86,45 +87,22 @@ def verdict(expect, samples, tolerance_pct=0.1, duty_tol_pp=2):
 
 
 def build():
-    print(f"[*] cargo build --release in {BUILD_DIR} ...")
-    res = subprocess.run(["cargo", "build", "--release"], cwd=BUILD_DIR)
-    if res.returncode != 0:
-        sys.exit("[-] Cargo build failed.")
-    elf = os.path.join(BUILD_DIR, ELF_REL)
-    out_bin = os.path.join(BUILD_DIR, BIN_NAME)
-    chip = os.environ.get("TC_ESPTOOL_CHIP", "esp32c5")
-    res = subprocess.run(["espflash", "save-image", "--chip", chip, elf, out_bin], cwd=BUILD_DIR)
-    if res.returncode != 0 or not os.path.exists(out_bin):
-        sys.exit("[-] espflash save-image failed.")
-    print(f"[+] Built {out_bin}")
-    return out_bin
+    """Builds the single-board loopback image via the shared builder."""
+    return observer_fw.build(VARIANT)
 
 
 def flash(port, bin_path):
-    esptool_bin = os.environ.get("TC_ESPTOOL_BIN", "esptool")
-    chip = os.environ.get("TC_ESPTOOL_CHIP", "esp32c5")
-    print(f"[*] Flashing {bin_path} to {port} (chip={chip}) at 0x10000 ...")
-    # Mirrors the orchestrator's TclStep::Flash invocation (src/orchestrator.rs).
-    res = subprocess.run(
-        [esptool_bin, "--chip", chip, "--port", port, "write_flash", "0x10000", bin_path],
-        timeout=60,
-    )
-    if res.returncode != 0:
-        sys.exit(f"[-] esptool write_flash failed on {port}.")
-    print("[+] Flashed; board hard-resets and boots the observer.")
+    """Flashes via the shared esptool shim (handles the v4/v5 command rename)."""
+    observer_fw.flash(port, bin_path)
+    print("[+] Flashed; board hard-resets and boots the self-test.")
 
 
 def measure(port, seconds, baud=115200):
     """Reads the port for `seconds`, returns (expect_dict_or_None, tcobs_samples)."""
-    try:
-        import serial
-    except ImportError:
-        sys.exit("[-] pyserial not installed. pip install pyserial")
-
     ser = None
     for _ in range(10):  # esptool may not have released the port yet
         try:
-            ser = serial.Serial(port, baud, timeout=1)
+            ser = probe_fleet.open_no_reset(port, baud=baud, timeout=1)
             break
         except Exception:
             time.sleep(0.5)
@@ -172,6 +150,9 @@ def selftest():
     ms_only = [{"period_ms": 500, "duty_pct": 50}] * 3
     ok, rep = verdict(e, ms_only)
     assert ok, rep
+
+    # The firmware source this script flashes must still exist where we say.
+    assert os.path.exists(observer_fw.source_path(VARIANT)), "selftest firmware source missing"
     print("BRINGUP_SELFTEST_OK: TC_EXPECT parse, verdict tolerance, no-jumper path all pass.")
 
 
@@ -181,7 +162,7 @@ def main():
     parser.add_argument("--seconds", type=int, default=15)
     parser.add_argument("--tolerance-pct", type=float, default=0.1)
     parser.add_argument("--build", action="store_true", help="cargo build + save-image first")
-    parser.add_argument("--bin", default=os.path.join(BUILD_DIR, BIN_NAME))
+    parser.add_argument("--bin", default=observer_fw.bin_path(VARIANT))
     parser.add_argument("--no-flash", action="store_true", help="only listen and judge")
     parser.add_argument("--selftest", action="store_true")
     args = parser.parse_args()

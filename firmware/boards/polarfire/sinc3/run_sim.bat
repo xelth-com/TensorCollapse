@@ -30,6 +30,9 @@ if "%PYTHON%"=="" set "PYTHON=python"
 echo === [1/4] golden model self-test
 "%PYTHON%" golden\sinc3_model.py selftest || exit /b 1
 
+echo === [1b/4] golden model vs closed-form CIC transfer function
+"%PYTHON%" golden\cic_closed_form.py || exit /b 1
+
 echo === [2/4] generating vectors
 del /q vectors\*_rtl_out.txt 2>nul
 "%PYTHON%" golden\sinc3_model.py gen || exit /b 1

@@ -3,6 +3,9 @@
 # run_sim.sh -- headless RTL-vs-golden regression for the sinc3 decimator.
 #
 #   1. python golden/sinc3_model.py selftest   (model sanity: DC/droop/SNR)
+#      python golden/cic_closed_form.py        (model vs the analytic CIC
+#                                               transfer function -- proves the
+#                                               ORACLE, not just the RTL)
 #   2. python golden/sinc3_model.py gen        (write vectors/*_stimulus.txt
 #                                               and vectors/*_golden_out.txt)
 #   3. vlog rtl + tb, then one vsim -c per case -> vectors/*_rtl_out.txt
@@ -62,6 +65,9 @@ echo "=============================================================="
 echo
 echo "--- [1/4] golden model self-test"
 "$PY" golden/sinc3_model.py selftest || { echo "GOLDEN SELFTEST FAILED"; exit 1; }
+echo
+echo "--- [1b/4] golden model vs closed-form CIC transfer function"
+"$PY" golden/cic_closed_form.py || { echo "CIC CLOSED-FORM CHECK FAILED"; exit 1; }
 
 # --- 2. vectors ------------------------------------------------------------
 echo

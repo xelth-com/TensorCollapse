@@ -124,6 +124,7 @@ class Sinc3:
         self.cnt = 0
         self.s_d1 = self.c1_d1 = self.c2_d1 = 0
         self.dout = 0
+        self.dout_raw = 0
         self.dout_valid = False
 
     def step(self, bit: int) -> tuple[bool, int]:
@@ -141,6 +142,12 @@ class Sinc3:
             c2 = (c1 - self.c1_d1) & m
             c3 = (c2 - self.c2_d1) & m
             self.s_d1, self.c1_d1, self.c2_d1 = s, c1, c2
+
+            # Unscaled, unsaturated comb output (0 .. 2^W-1). Exposed purely
+            # so golden/cic_closed_form.py can check the datapath against the
+            # closed-form CIC transfer function without the 16-bit
+            # scale/saturate stage in the way. Nothing in the model reads it.
+            self.dout_raw = c3
 
             scaled = (c3 << self.shl) >> self.shr
             self.dout = 0xFFFF if scaled > 0xFFFF else scaled

@@ -39,6 +39,12 @@ else in the system is busy. A CPU cannot help with it; an FPGA does it in
   every vector, exactly, including modular wraparound and the saturation code.
   This is the same claim paths B/C/D make, and it is the claim that actually
   transfers to silicon.
+- **That the oracle itself is right** — `golden/cic_closed_form.py` grades the
+  model against the *analytic* CIC transfer function
+  `H(z) = ((1−z^−RM)/(1−z^−1))^N`, not against a simulation. Without it,
+  "RTL == model" could not distinguish a correct pair from a pair that shares a
+  bug; with it, the model is pinned to mathematics that predates both. See
+  [Closed-form validation](#closed-form-validation-of-the-oracle).
 - **Cost** — 241 4LUTs, 137 DFFs, zero MACC blocks, zero block RAM. Real
   post-place-and-route numbers from the real device model.
 - **Speed** — 192.4 MHz worst-case (slow / low-V / high-T corner), with the
@@ -106,6 +112,9 @@ idle cycles do not advance any state. `DOUT_VALID` pulses for one cycle every
 ```
 golden/sinc3_model.py   oracle: bit-exact sinc3 + 2nd-order SD modulator +
                         stimulus generator + self-test + RTL comparator
+golden/cic_closed_form.py
+                        grades the oracle against the analytic CIC transfer
+                        function (DC gain, |H(f)|, nulls, droop) — no simulator
 rtl/sinc3.v             synthesizable Verilog-2001, no vendor primitives
 tb/tb_sinc3.v           file-driven testbench, one case per vsim invocation
 vectors/                generated: *_stimulus.txt, *_golden_out.txt, *_rtl_out.txt
@@ -140,8 +149,14 @@ diffs RTL output against golden. Prints `SINC3_SIM_OK` on success.
 Model-only checks, no simulator needed:
 
 ```sh
-python golden/sinc3_model.py selftest
+python golden/sinc3_model.py selftest        # empirical: modulator -> model -> FFT
+python golden/cic_closed_form.py             # analytic: model vs the CIC closed form
 ```
+
+`cic_closed_form.py` prints a PASS/FAIL table and exits non-zero on any
+failure, so it drops straight into CI next to the vsim regression. Options:
+`--osr N` (repeatable), `--points N` for a denser frequency sweep,
+`--no-simulated` for the analytic checks only.
 
 ### Synthesis + place & route
 
@@ -177,6 +192,35 @@ environment"*. See [`NOTES.md §1.1`](NOTES.md).
 | passband droop vs analytic `\|sin(πfR)/(R sin πf)\|³` | max rel. error **1.3e-4** |
 | end-to-end SNR (OSR=64, 2nd-order SD), amp 0.25 / 0.5 / 0.9 | **67.5 / 72.9 / 75.9 dB** |
 | rails | all-ones → `0xffff`, all-zeros → `0x0000` |
+
+### Closed-form validation of the oracle
+
+`python golden/cic_closed_form.py` — **76 / 76 checks PASS** (`CIC_CLOSED_FORM: PASS`),
+run for OSR ∈ {32, 64, 128, 256}. Nothing here is simulated except the last row.
+
+| check | what is compared | result |
+|---|---|---|
+| `h-exact` | impulse response `h = rect_R ⊛ rect_R ⊛ rect_R`: length `N(RM−1)+1`, symmetry, peak vs the inclusion-exclusion value | exact integers |
+| `dc-gain` | `Σh == (R·M)^N == R³`, **and** the model's own settled all-ones output `== R³` | exact, **no tolerance** (262144 at OSR=64) |
+| `datapath` | the model's raw comb output vs `conv(h)` then decimate, **mod 2^W**, over `prbs` / `sine` / `dc` / `rails` | bit-exact, 21/21 samples per stream |
+| `freq-resp` | `\|FFT(h)\|/R³` vs `\|sin(πfR)/(R sin πf)\|³` | max abs err **≤ 5.6e-16**; max rel err **≤ 5.5e-11** where `\|H\| > 1e-6` |
+| `nulls` | `\|H\|` at the analytic nulls `f = m/R` | **0.0** (exactly) |
+| `droop` | exact DTFT of `h` vs the closed form at the output Nyquist `f = 1/(2R)`, and at `f/2`, `f/4` | rel err **≤ 5e-16**; **−11.767 / −2.736 / −0.673 dB** |
+| `droop` asymptote | edge droop → `(2/π)³ = −11.767 dB` as R grows | −11.757 dB at OSR=32 → −11.767 dB at OSR=256 |
+| `simulated` | full pipeline (2nd-order SD modulator → model → coherent DFT) vs the closed form, 5 tones | max rel err **5.3e-4** |
+
+**Why this matters.** `SINC3_SIM_OK` says the RTL reproduces the model. That is
+worth nothing if the model is wrong — it is one oracle checked against one
+implementation, which is why the FPGA result was classed **E3**. The table above
+consults a third party that neither was written against: the textbook CIC
+transfer function. The `datapath` row is the sharp one — it reproduces the
+model's *modulo-2^W* output from a plain FIR convolution, which is a direct
+test of Hogenauer's claim that the comb chain exactly undoes integrator
+wraparound. That moves the result to **E1**.
+
+The check is falsifiable, not decorative: injecting a +1 error into the comb
+output of the model makes `dc-gain` and all four `datapath` rows fail
+immediately.
 
 ### RTL vs golden — zero mismatching samples
 
