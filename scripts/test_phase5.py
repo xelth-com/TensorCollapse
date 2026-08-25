@@ -3,7 +3,9 @@
 Phase 5 offline regression — all four Consilium-driven changes, no hardware.
 
   1. behavior.py        : collapse map, designed decode, round-trip, reward, compose
-  2. train_sim.py       : sim-ES converges to a target in few evals; benchmark sane
+  2. train_sim.py       : sim search converges to a target in few evals
+  2b. optimizers.py     : TC_OPTIMIZER=random|grid|es all hit; default random (R3/D5)
+  2c. torch-free proof  : designed daemon + default optimizer never import torch
   3. compose (schema)   : compose_schemas + schema_to_mlir parse back identically
   4. observer_host.py   : selftest (parsing + reward ordering)
   + promote schema parse : parse_schema_from_mlir round-trips daemon MLIR
@@ -87,6 +89,41 @@ def test_sim_es():
           f"(random baseline {rnd}); both converge")
 
 
+def test_optimizer_flag():
+    # TC_OPTIMIZER selects the search; default is random (ES is in reserve).
+    import optimizers
+    assert optimizers.DEFAULT_MODE == "random"
+    assert optimizers.resolve_mode() in optimizers.MODES
+    assert optimizers.resolve_mode("es") == "es"
+    try:
+        optimizers.resolve_mode("nonesuch")
+        raise AssertionError("unknown optimizer must raise")
+    except ValueError:
+        pass
+
+    target = {"pin_index": 3, "period_ms": 900}
+    for mode in optimizers.MODES:
+        res = optimizers.search(target, mode=mode, seed=3)
+        assert res["hit"], (mode, res["schema"], res["evals"])
+        assert behavior.hits_target(res["schema"], target), (mode, res)
+    print("[3b] optimizers.py: random/grid/es all hit pin=3/900ms; default is random")
+
+
+def test_torch_free_default_path():
+    # The designed daemon and the default optimizer must not pull in PyTorch.
+    code = (
+        "import sys; sys.path.insert(0, r'%s');"
+        "import hyperdecoder_daemon, optimizers;"
+        "optimizers.search({'pin_index': 1, 'period_ms': 700}, seed=0);"
+        "print('torch' in sys.modules)"
+        % os.path.join(REPO_ROOT, "scripts")
+    )
+    out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.strip() == "False", f"default path imported torch: {out.stdout} {out.stderr}"
+    print("[3c] default path (designed daemon + default optimizer) is torch-free")
+
+
 def test_observer_host():
     observer_host.selftest()
     print("[4] observer_host.py: selftest passed")
@@ -106,6 +143,8 @@ def main():
     test_behavior()
     test_mlir_roundtrip()
     test_sim_es()
+    test_optimizer_flag()
+    test_torch_free_default_path()
     test_observer_host()
     test_designed_daemon_consistency()
     print("\nPHASE5_OK: all offline assertions passed.")

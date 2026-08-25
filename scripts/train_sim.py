@@ -4,9 +4,15 @@ TensorCollapse Simulation-in-the-Loop Optimizer (Consilium R1c / R5).
 
 The schema FULLY determines behavior, so the reward is analytic — there is no
 reason to grind the optimizer against physical silicon at ~10 s/eval. This loop
-runs (1+1)-ES in the DESIGNED latent space (6-D, identity decoder) against the
+searches the DESIGNED behavior space (6-D, identity decoder) against the
 analytic reward in behavior.py. Thousands of evaluations per second; hardware is
 reserved for final validation only.
+
+Consilium R3 / D5: the search strategy is now pluggable (see optimizers.py).
+TC_OPTIMIZER=random (default) | grid | es. The (1+1)-ES is kept in reserve
+behind the flag — the entire historical speedup belonged to the simulator, not
+to the optimizer (~23 ms of wall clock per behavior). Re-measure any time with
+scripts/compare_optimizers.py.
 
 Outputs the winning 6-D latent so the real pipeline (daemon in TC_DECODER_MODE=
 designed) can flash it for a single confirming hardware run.
@@ -15,7 +21,9 @@ Usage:
   python scripts/train_sim.py --target-pin 2 --target-period 500
   python scripts/train_sim.py --target-pin 2 --target-period 500 \
          --write-base                 # overwrite base_model with the winner (6-D)
-  python scripts/train_sim.py --benchmark   # measure evals-to-target, ES vs random
+  python scripts/train_sim.py --optimizer es          # resurrect the ES for one run
+  python scripts/train_sim.py --benchmark             # evals-to-target, all modes
+  python scripts/compare_optimizers.py                # full harness (evals + wall time)
 """
 
 import argparse
@@ -24,81 +32,64 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import torch
-from safetensors.torch import save_file
-
 import behavior
-import es_lib
+import optimizers
 
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VAULT_DIR = os.environ.get("TC_VAULT_DIR", os.path.join(REPO_ROOT, "tensor_cloud", "skills"))
 
 
+def run_search(target, mode=None, max_evals=5000, period_tol_ms=50, seed=None, verbose=False):
+    """Runs whichever optimizer TC_OPTIMIZER (or `mode`) selects.
+
+    Returns (winner_params, schema, evals) — the historical run_es tuple."""
+    res = optimizers.search(target, mode=mode, max_evals=max_evals,
+                            period_tol_ms=period_tol_ms, seed=seed, verbose=verbose)
+    return res["params"], res["schema"], res["evals"]
+
+
 def run_es(target, max_evals=5000, period_tol_ms=50, sigma0=None, seed=None, verbose=False):
-    """(1+1)-ES in the 6-D designed latent. Returns (winner_params, schema, evals)."""
-    if seed is not None:
-        torch.manual_seed(seed)
-    sigma = sigma0 if sigma0 is not None else es_lib.SIGMA_INIT
-
-    mean = torch.zeros(behavior.PARAM_COUNT)
-    schema_mean, _ = behavior.designed_decode(mean)
-    f_mean = behavior.reward(schema_mean, target)
-    evals = 1
-
-    for _ in range(max_evals):
-        if behavior.hits_target(schema_mean, target, period_tol_ms):
-            break
-        cand = es_lib.sample_candidate(mean, sigma)
-        schema_cand, _ = behavior.designed_decode(cand)
-        f_cand = behavior.reward(schema_cand, target)
-        evals += 1
-        if f_cand >= f_mean:
-            mean, f_mean, schema_mean = cand, f_cand, schema_cand
-            sigma = min(es_lib.SIGMA_MAX, sigma * es_lib.SIGMA_GROW)
-        else:
-            sigma = max(es_lib.SIGMA_MIN, sigma * es_lib.SIGMA_DECAY)
-        if verbose and evals % 25 == 0:
-            print(f"  eval {evals:4d}: best pin={schema_mean['pin_index']} "
-                  f"period={schema_mean['period_ms']} reward={f_mean:.4f} sigma={sigma:.3f}")
-
-    params = mean.flatten().tolist()
-    return params, schema_mean, evals
+    """(1+1)-ES in the 6-D designed latent (RESERVE — see optimizers.run_es).
+    Returns (winner_params, schema, evals)."""
+    res = optimizers.run_es(target, max_evals=max_evals, period_tol_ms=period_tol_ms,
+                            sigma0=sigma0, seed=seed, verbose=verbose)
+    return res["params"], res["schema"], res["evals"]
 
 
 def run_random(target, max_evals=5000, period_tol_ms=50, seed=None):
-    """Pure random search baseline over the same 6-D latent prior."""
-    if seed is not None:
-        torch.manual_seed(seed)
-    for evals in range(1, max_evals + 1):
-        cand = torch.randn(behavior.PARAM_COUNT)
-        schema, _ = behavior.designed_decode(cand)
-        if behavior.hits_target(schema, target, period_tol_ms):
-            return evals
-    return max_evals
+    """Random search baseline (the DEFAULT optimizer). Returns evals-to-target."""
+    return optimizers.run_random(target, max_evals=max_evals,
+                                 period_tol_ms=period_tol_ms, seed=seed)["evals"]
 
 
 def benchmark(target, trials=200):
-    """Empirically answer the Consilium R5 question: how many evals does the
-    designed-latent (1+1)-ES actually need to hit pin/period, vs random search?"""
+    """Quick three-way sanity benchmark. The real comparison harness — with
+    wall-clock columns and p90 — is scripts/compare_optimizers.py."""
     import statistics
-    es_counts, rnd_counts = [], []
-    for t in range(trials):
-        _, schema, n = run_es(target, seed=t)
-        es_counts.append(n if behavior.hits_target(schema, target) else float("nan"))
-        rnd_counts.append(run_random(target, seed=10_000 + t))
-    es_ok = [c for c in es_counts if c == c]
+    rows = []
+    for mode in optimizers.MODES:
+        counts = []
+        for t in range(trials):
+            res = optimizers.search(target, mode=mode, seed=t)
+            counts.append(res["evals"] if res["hit"] else float("nan"))
+        ok = [c for c in counts if c == c]
+        rows.append((mode, ok, trials))
     print(f"\n--- BENCHMARK: target pin={target['pin_index']}, "
           f"period={target['period_ms']}±50ms over {trials} trials ---")
-    print(f"  (1+1)-ES (6-D designed):  median={statistics.median(es_ok):.0f}  "
-          f"mean={statistics.mean(es_ok):.1f}  max={max(es_ok):.0f}  "
-          f"success={len(es_ok)}/{trials}")
-    print(f"  random search (6-D):      median={statistics.median(rnd_counts):.0f}  "
-          f"mean={statistics.mean(rnd_counts):.1f}  max={max(rnd_counts)}")
-    print(f"  (each ES eval here is microseconds in sim; on hardware it would be ~10 s)")
+    for mode, ok, n in rows:
+        star = " (DEFAULT)" if mode == optimizers.DEFAULT_MODE else ""
+        print(f"  {mode:<8}{star:<10} median={statistics.median(ok):.0f}  "
+              f"mean={statistics.mean(ok):.1f}  max={max(ok):.0f}  success={len(ok)}/{n}")
+    print("  (each eval here is microseconds in sim; on hardware it would be ~10 s)")
 
 
 def write_latent(params, path, dim):
-    """Writes a `dim`-wide latent_manifold (first 6 dims = params, rest zero)."""
+    """Writes a `dim`-wide latent_manifold (first 6 dims = params, rest zero).
+
+    torch/safetensors are imported lazily: the search itself is torch-free."""
+    import torch
+    from safetensors.torch import save_file
+
     vec = torch.zeros(dim)
     vec[:behavior.PARAM_COUNT] = torch.tensor(params[:behavior.PARAM_COUNT])
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -117,6 +108,9 @@ def main():
     parser.add_argument("--write-base", action="store_true",
                         help="overwrite <vault>/base_model.safetensors with the winner (sets dim)")
     parser.add_argument("--benchmark", action="store_true")
+    parser.add_argument("--optimizer", choices=optimizers.MODES, default=None,
+                        help="search strategy; default comes from $TC_OPTIMIZER "
+                             f"(currently '{optimizers.resolve_mode()}')")
     parser.add_argument("--seed", type=int, default=0)
     args = parser.parse_args()
 
@@ -126,10 +120,12 @@ def main():
         benchmark(target)
         return
 
-    print(f"[*] Sim-ES toward pin={target['pin_index']} ({behavior.SAFE_PINS[target['pin_index']]}), "
+    mode = optimizers.resolve_mode(args.optimizer)
+    print(f"[*] Sim search ({mode}) toward pin={target['pin_index']} "
+          f"({behavior.SAFE_PINS[target['pin_index']]}), "
           f"period={target['period_ms']}±{args.tol}ms (designed 6-D latent, analytic reward)")
-    params, schema, evals = run_es(target, max_evals=args.max_evals,
-                                   period_tol_ms=args.tol, seed=args.seed, verbose=True)
+    params, schema, evals = run_search(target, mode=mode, max_evals=args.max_evals,
+                                       period_tol_ms=args.tol, seed=args.seed, verbose=True)
     hit = behavior.hits_target(schema, target, args.tol)
     print(f"\n[{'+' if hit else '!'}] {'Converged' if hit else 'Stopped'} after {evals} evals "
           f"(~{evals * 10}s if these had been hardware flashes).")
